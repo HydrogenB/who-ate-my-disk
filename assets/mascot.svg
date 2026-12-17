@@ -1,0 +1,60 @@
+<svg id="who-ate-my-disk-mascot" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  
+  <g id="mascot-root" transform="rotate(-6 256 256)">
+
+    
+    <g id="crumbs">
+      <rect x="382" y="54" width="50" height="50" rx="12" transform="rotate(-12 407 79)" fill="#FF4B00" stroke="#11111F" stroke-width="12" />
+      <rect x="424" y="122" width="34" height="34" rx="9" transform="rotate(14 441 139)" fill="#FF4B00" stroke="#11111F" stroke-width="10" />
+    </g>
+
+    
+    <g id="body">
+      <path d="
+        M 122 86
+        L 292 86
+        C 278 124, 304 162, 342 152
+        C 340 184, 368 206, 398 198
+        L 398 398
+        C 398 426, 376 448, 348 448
+        L 122 448
+        C 94 448, 72 426, 72 398
+        L 72 136
+        C 72 108, 94 86, 122 86 Z" fill="#FF4B00" stroke="#11111F" stroke-width="18" stroke-linejoin="round" />
+    </g>
+
+    
+    <g id="screen">
+      <rect x="114" y="196" width="242" height="158" rx="34" fill="#FFF6E0" stroke="#11111F" stroke-width="14" />
+    </g>
+
+    
+    <g id="eyes">
+      <g id="eye-left">
+        <ellipse cx="192" cy="264" rx="26" ry="36" fill="#11111F" />
+        <circle cx="202" cy="248" r="10" fill="#FFF6E0" />
+      </g>
+      <g id="eye-right">
+        <ellipse cx="278" cy="264" rx="26" ry="36" fill="#11111F" />
+        <circle cx="288" cy="248" r="10" fill="#FFF6E0" />
+      </g>
+    </g>
+
+    
+    <g id="mouth">
+      <ellipse cx="235" cy="318" rx="14" ry="18" fill="none" stroke="#11111F" stroke-width="11" />
+    </g>
+
+    
+    <g id="pins">
+      <rect x="132" y="388" width="206" height="60" rx="18" fill="#11111F" stroke="#11111F" stroke-width="10" />
+      <rect x="148" y="402" width="20" height="36" rx="5" fill="#FFB800" />
+      <rect x="179" y="402" width="20" height="36" rx="5" fill="#FFB800" />
+      <rect x="210" y="402" width="20" height="36" rx="5" fill="#FFB800" />
+      <rect x="241" y="402" width="20" height="36" rx="5" fill="#FFB800" />
+      <rect x="272" y="402" width="20" height="36" rx="5" fill="#FFB800" />
+      <rect x="303" y="402" width="20" height="36" rx="5" fill="#FFB800" />
+    </g>
+
+  </g>
+</svg>
