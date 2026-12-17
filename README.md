@@ -8,7 +8,7 @@
 
 A free disk cleaner for Windows that finds what Claude Code, Claude Desktop, Codex / ChatGPT, Gemini, Cursor and friends left on your PC, explains every item in plain words, and clears only what you approve.
 
-<a href="https://github.com/HydrogenB/who-ate-my-disk/releases/latest/download/WhoAteMyDisk.exe"><img src="assets/download.svg" alt="Download WhoAteMyDisk.exe for Windows" width="262"></a>
+<a href="https://github.com/HydrogenB/who-ate-my-disk/releases/latest/download/WhoAteMyDisk.exe"><img src="assets/button-download.svg" alt="Download WhoAteMyDisk.exe for Windows" width="262"></a>
 
 <sub>Windows 10 / 11 · [Release notes](https://github.com/HydrogenB/who-ate-my-disk/releases/latest) · [ภาษาไทย](README.th.md)</sub>
 
@@ -21,7 +21,7 @@ A free disk cleaner for Windows that finds what Claude Code, Claude Desktop, Cod
 
 **How much did yours eat?**
 
-<a href="https://github.com/HydrogenB/who-ate-my-disk/releases/latest/download/WhoAteMyDisk.exe"><img src="assets/download.svg" alt="Download WhoAteMyDisk.exe for Windows" width="262"></a>
+<a href="https://github.com/HydrogenB/who-ate-my-disk/releases/latest/download/WhoAteMyDisk.exe"><img src="assets/button-download.svg" alt="Download WhoAteMyDisk.exe for Windows" width="262"></a>
 
 </div>
 

@@ -8,7 +8,7 @@
 
 โปรแกรมล้างดิสก์สำหรับ Windows ฟรีและเป็น open source หาสิ่งที่ Claude Code, Claude Desktop, Codex / ChatGPT, Gemini, Cursor และตัวอื่น ๆ ทิ้งไว้ในเครื่อง อธิบายทุกรายการด้วยภาษาคน และล้างเฉพาะสิ่งที่คุณอนุมัติ
 
-<a href="https://github.com/HydrogenB/who-ate-my-disk/releases/latest/download/WhoAteMyDisk.exe"><img src="assets/download-th.svg" alt="ดาวน์โหลด WhoAteMyDisk.exe สำหรับ Windows" width="284"></a>
+<a href="https://github.com/HydrogenB/who-ate-my-disk/releases/latest/download/WhoAteMyDisk.exe"><img src="assets/button-download-th.svg" alt="ดาวน์โหลด WhoAteMyDisk.exe สำหรับ Windows" width="284"></a>
 
 <sub>Windows 10 / 11 · [รายละเอียดเวอร์ชัน](https://github.com/HydrogenB/who-ate-my-disk/releases/latest) · [English](README.md)</sub>
 
@@ -21,7 +21,7 @@
 
 **แล้วของคุณโดนกินไปเท่าไร?**
 
-<a href="https://github.com/HydrogenB/who-ate-my-disk/releases/latest/download/WhoAteMyDisk.exe"><img src="assets/download-th.svg" alt="ดาวน์โหลด WhoAteMyDisk.exe สำหรับ Windows" width="284"></a>
+<a href="https://github.com/HydrogenB/who-ate-my-disk/releases/latest/download/WhoAteMyDisk.exe"><img src="assets/button-download-th.svg" alt="ดาวน์โหลด WhoAteMyDisk.exe สำหรับ Windows" width="284"></a>
 
 </div>
 
