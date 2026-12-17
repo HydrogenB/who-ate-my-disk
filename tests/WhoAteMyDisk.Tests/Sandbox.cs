@@ -51,6 +51,29 @@ public static class Sandbox
     {
         for (int i = 0; i < 5 && Directory.Exists(Root); i++)
             try { Directory.Delete(Root, true); } catch (Exception) { Thread.Sleep(500); }
+        EmptyOurRecycled();
+    }
+
+    // The clean tests really send sandbox files to the Recycle Bin. Take out exactly those (this run's and any earlier
+    // run's): each binned item is a $I file naming where it came from, plus its $R content with the same suffix.
+    public static int EmptyOurRecycled()
+    {
+        string bin = Path.Combine(Path.GetPathRoot(Path.GetTempPath()), "$Recycle.Bin", WindowsIdentity.GetCurrent().User.Value);
+        if (!Directory.Exists(bin)) return 0;
+        int n = 0;
+        foreach (string info in Directory.GetFiles(bin, "$I*"))
+        {
+            try
+            {
+                byte[] b = File.ReadAllBytes(info);
+                if (b.Length < 24 || !System.Text.Encoding.Unicode.GetString(b, 24, b.Length - 24).Contains("\\wamd-tests-")) continue;
+                string data = Path.Combine(bin, "$R" + Path.GetFileName(info).Substring(2));
+                if (Directory.Exists(data)) Directory.Delete(data, true); else if (File.Exists(data)) File.Delete(data);
+                File.Delete(info); n++;
+            }
+            catch (Exception) { } // in use: left for the next run
+        }
+        return n;
     }
 
     public static string Make(string rel) { string p = Path.Combine(Root, rel); Directory.CreateDirectory(p); return p; }

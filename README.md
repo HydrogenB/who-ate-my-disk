@@ -161,7 +161,7 @@ WhoAteMyDisk.exe --bill bill.png     look only, write the shareable picture
 dotnet test tests/WhoAteMyDisk.Tests
 ```
 
-Needs the [.NET SDK](https://dotnet.microsoft.com/download). 39 tests cover every line and every branch of the app (100%), including the real window, driven the way a person would use it. They run inside a throwaway folder: home, AppData, temp, settings, `PATH` and the WSL list all point there, and the run stops before it starts if any place the app looks is outside it. Fake `claude`, `codex`, `gemini` and `opencode` programs stand in for the real ones. A few test files go to your Recycle Bin.
+Needs the [.NET SDK](https://dotnet.microsoft.com/download). 39 tests cover every line and every branch of the app (100%), including the real window, driven the way a person would use it. They run inside a throwaway folder: home, AppData, temp, settings, `PATH` and the WSL list all point there, and the run stops before it starts if any place the app looks is outside it. Fake `claude`, `codex`, `gemini` and `opencode` programs stand in for the real ones. The window opens off-screen, the test files the clean tests send to the Recycle Bin are taken out of it afterwards, and the clipboard is put back after the share test.
 
 They check what matters most: only junk is picked for you, memory and junction targets are never touched, a file changed after the scan is left alone, a file in use is reported, nothing is deleted without the dialog, no file path reaches a helper, and every text exists in every language.
 

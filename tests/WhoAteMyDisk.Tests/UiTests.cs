@@ -46,6 +46,9 @@ public class UiTests
         string json = Path.Combine(Sandbox.Root, "latest.json");
         File.WriteAllText(json, "{\"tag_name\":\"v9.9.9\"}");
         Ui.UpdateUrl = new Uri(json).AbsoluteUri;
+        // Keep the test windows off the screen and out of the taskbar, so they do not cover the person's work.
+        EventManager.RegisterClassHandler(typeof(Window), FrameworkElement.LoadedEvent, new RoutedEventHandler((s, e) => {
+            var w = (Window)s; w.ShowInTaskbar = false; w.WindowStartupLocation = WindowStartupLocation.Manual; w.Left = w.Top = -30000; }));
         MethodInfo main = typeof(Program).GetMethod("Main", BindingFlags.NonPublic | BindingFlags.Static);
         app = new Thread(() => exit = (int)main.Invoke(null, new object[] { new string[0] }));
         app.SetApartmentState(ApartmentState.STA); app.Start();
@@ -232,6 +235,16 @@ public class UiTests
     [TestMethod]
     public void Share_saves_a_tall_and_a_wide_picture_and_reports_when_it_cannot()
     {
+        // Share copies the bill; put back whatever the person had on the clipboard.
+        DataObject keep = On(() => { var copy = new DataObject(); IDataObject old = Clipboard.GetDataObject();
+            if (old != null) foreach (string f in old.GetFormats(false)) try { copy.SetData(f, old.GetData(f)); } catch (Exception) { }
+            return copy; });
+        try { ShareCases(); }
+        finally { Do(() => { try { if (keep.GetFormats().Length == 0) Clipboard.Clear(); else Clipboard.SetDataObject(keep, true); } catch (Exception) { } }); }
+    }
+
+    static void ShareCases()
+    {
         Fresh();
         Click("Share"); WaitSay(L.T("say.share.ok"));
         Assert.IsTrue(File.Exists(Path.Combine(Sandbox.Pictures, "who-ate-my-disk.png")) && File.Exists(Path.Combine(Sandbox.Pictures, "who-ate-my-disk-wide.png")));
@@ -306,9 +319,10 @@ public class UiTests
     [TestMethod]
     public void Without_helpers_or_a_second_language_those_controls_stay_hidden_and_old_releases_are_not_offered()
     {
-        var th = All()["th"]; string path = Environment.GetEnvironmentVariable("PATH"), url = Ui.UpdateUrl;
+        var th = All()["th"]; string path = Environment.GetEnvironmentVariable("PATH"), url = Ui.UpdateUrl, recycle = All()["en"]["plan.recycle"];
         try
         {
+            All()["en"]["plan.recycle"] = "{braces} are text"; // a translation starting with { must not be read as markup
             All().Remove("th"); Environment.SetEnvironmentVariable("PATH", Environment.SystemDirectory);
             foreach (string json in new[] { "{\"tag_name\":\"v0.0.1\"}", "{\"name\":\"no tag\"}", "{\"tag_name\":null}" })
             {
@@ -320,6 +334,7 @@ public class UiTests
                     ui = new Ui(); w = ui.Build();
                     Assert.AreEqual(Visibility.Collapsed, w.FindName("Lang") is UIElement l ? l.Visibility : Visibility.Visible);
                     Assert.AreEqual(Visibility.Collapsed, ((UIElement)w.FindName("Composer")).Visibility);
+                    Assert.AreEqual("{braces} are text", ((ContentControl)w.FindName("Recycle")).Content);
                     Assert.AreEqual(Visibility.Collapsed, ((UIElement)w.FindName("AgentMore")).Visibility);
                     Assert.AreEqual("", ((TextBlock)w.FindName("AgentText")).Text);
                     typeof(Ui).GetMethod("CheckUpdate", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(ui, null);
@@ -329,7 +344,7 @@ public class UiTests
                 Do(() => w.Close());
             }
         }
-        finally { All()["th"] = th; Environment.SetEnvironmentVariable("PATH", path); Ui.UpdateUrl = url; }
+        finally { All()["th"] = th; All()["en"]["plan.recycle"] = recycle; Environment.SetEnvironmentVariable("PATH", path); Ui.UpdateUrl = url; }
     }
 
     static Dictionary<string, Dictionary<string, string>> All()
