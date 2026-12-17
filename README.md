@@ -31,7 +31,7 @@ You build things with AI for a few weeks. One day Windows says the disk is full.
 
 ![The main screen: a total, where it came from, and a list you decide on](assets/screens/main.png)
 
-- **One file, under 500 KB.** No installer, no account, no API key, no telemetry.
+- **One file, about 600 KB.** No installer, no account, no API key, no telemetry.
 - **Nothing is deleted until you approve a list.** Things go to the Recycle Bin first by default.
 - **Your logins, settings, skills, plugins and saved memory are never touched.**
 - **English and ไทย**, and adding a language is one text file.
