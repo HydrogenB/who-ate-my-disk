@@ -1,4 +1,4 @@
-// AI Cleaner - finds and removes disk clutter left behind by Claude and Codex/ChatGPT on Windows.
+// Who Ate My Disk? - finds and removes disk clutter left behind by Claude and Codex/ChatGPT on Windows.
 // Single file, no dependencies: builds with the csc.exe that ships with Windows (see build.cmd).
 using System;
 using System.Collections.Generic;
@@ -6,6 +6,7 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Threading.Tasks;
 using System.Windows;
@@ -13,6 +14,8 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Interop;
 using System.Windows.Markup;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
 public class Target
 {
     public string App, Name, Risk, Pattern, Note;
@@ -255,10 +258,10 @@ public class GroupVM
 class Ui
 {
     Window w; FrameworkElement main, overlay; ProgressBar busy; Panel age; CheckBox recycle;
-    ItemsControl list, dlgList; TextBlock total, totalSub, sel, status, dlgTitle, dlgBody;
-    Button cleanBtn, rescan, history, dlgOk, dlgCancel;
+    ItemsControl list, dlgList; TextBlock total, totalSub, sel, status, speech, dlgTitle, dlgBody;
+    Button cleanBtn, rescan, history, share, dlgOk, dlgCancel;
     List<RowVM> rows = new List<RowVM>(); int days; TaskCompletionSource<bool> dlg;
-    static readonly string LogPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "AICleaner", "history.log");
+    static readonly string LogPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "WhoAteMyDisk", "history.log");
 
     [DllImport("dwmapi.dll")]
     static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int value, int size);
@@ -273,6 +276,9 @@ class Ui
         total = Get<TextBlock>("Total"); totalSub = Get<TextBlock>("TotalSub"); sel = Get<TextBlock>("Sel"); status = Get<TextBlock>("Status");
         dlgTitle = Get<TextBlock>("DlgTitle"); dlgBody = Get<TextBlock>("DlgBody");
         cleanBtn = Get<Button>("CleanBtn"); rescan = Get<Button>("Rescan"); history = Get<Button>("History");
+        share = Get<Button>("Share"); speech = Get<TextBlock>("Speech");
+        w.Icon = Bill.Mascot(); Get<Image>("Mascot").Source = Bill.Mascot();
+        share.Click += delegate { Share(); };
         dlgOk = Get<Button>("DlgOk"); dlgCancel = Get<Button>("DlgCancel");
 
         w.SourceInitialized += delegate { int on = 1; DwmSetWindowAttribute(new WindowInteropHelper(w).Handle, 20, ref on, 4); }; // dark title bar
@@ -300,7 +306,7 @@ class Ui
 
     async Task Scan()
     {
-        SetBusy(true); status.Text = "Scanning...";
+        SetBusy(true); status.Text = "Scanning..."; Say("searching", "Sniffing around your disk...");
         DateTime cutoff = days == 0 ? DateTime.MaxValue : DateTime.Now.AddDays(-days);
         List<Row> found = await Task.Run(() => Core.Scan(cutoff));
         long max = found.Count == 0 ? 1 : found.Max(r => r.Size);
@@ -311,6 +317,8 @@ class Ui
             Name = g.Key, SizeText = Core.Human(g.Sum(x => x.Row.Size)), Items = g.OrderByDescending(x => x.Row.Size).ToList()
         }).ToList();
         SetBusy(false); status.Text = "Nothing is deleted until you press Clean and confirm."; Summary();
+        if (rows.Count == 0) Say("happy", "Nothing left to eat. Your disk is clean.");
+        else Say("shocked", "Your AI agents ate " + Core.Human(rows.Sum(r => r.Row.Size)) + " of your disk.");
     }
 
     void Summary()
@@ -354,11 +362,30 @@ class Ui
         }
         catch (Exception) { } // the history file is a convenience; cleaning already happened
         await Scan();
+        Say("full", "Burp. " + title + ".");
         await Ask(title,
             (rb ? "Empty the Recycle Bin to get the space back. " : "")
                 + (failed > 0 ? failed.ToString("N0") + " files were in use or protected and were left in place. " : "Everything selected was removed. ")
                 + "A record of this cleanup is saved under History.",
             lines, "Done", false);
+    }
+
+    // Placeholder assistant: the mascot has one idle bob for every mood, and only the line changes.
+    // Per-mood animations (searching, shocked, happy, full) plug in here.
+    void Say(string mood, string line) { speech.Text = line; }
+
+    void Share()
+    {
+        if (rows.Count == 0) { status.Text = "Nothing to share yet."; return; }
+        string file = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyPictures), "who-ate-my-disk.png");
+        try
+        {
+            BitmapSource bmp = Bill.Render(rows.Select(r => r.Row).ToList());
+            Bill.Save(bmp, file);
+            try { Clipboard.SetImage(bmp); } catch (Exception) { } // clipboard busy: the file is still saved
+            status.Text = "Bill image copied to the clipboard and saved to " + file;
+        }
+        catch (Exception ex) { status.Text = "Could not save the bill image: " + ex.Message; }
     }
 
     // In-window dialog. 'danger' shows Cancel and focuses it, so Enter never deletes by accident.
@@ -377,13 +404,13 @@ class Ui
     // Attributes use single quotes so the markup can live in a C# string. Icons are Segoe Fluent/MDL2 glyphs.
     const string Xaml = @"
 <Window xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'
-        Title='AI Cleaner' Width='1100' Height='780' MinWidth='860' MinHeight='560' WindowStartupLocation='CenterScreen'
+        Title='Who Ate My Disk?' Width='1100' Height='780' MinWidth='1000' MinHeight='560' WindowStartupLocation='CenterScreen'
         Background='#0E1014' Foreground='#E8EAED' FontFamily='Segoe UI Variable Text, Segoe UI' FontSize='13' UseLayoutRounding='True'>
   <Window.Resources>
     <SolidColorBrush x:Key='Dim' Color='#8B93A1'/>
     <SolidColorBrush x:Key='Card' Color='#161920'/>
     <SolidColorBrush x:Key='Line' Color='#252932'/>
-    <SolidColorBrush x:Key='Accent' Color='#8B9BFF'/>
+    <SolidColorBrush x:Key='Accent' Color='#FF6A1A'/>
     <FontFamily x:Key='Icons'>Segoe Fluent Icons, Segoe MDL2 Assets</FontFamily>
 
     <Style x:Key='Btn' TargetType='Button'>
@@ -402,13 +429,13 @@ class Ui
       </Setter.Value></Setter>
     </Style>
     <Style x:Key='Primary' TargetType='Button' BasedOn='{StaticResource Btn}'>
-      <Setter Property='Background' Value='#8B9BFF'/><Setter Property='Foreground' Value='#0E1014'/><Setter Property='FontWeight' Value='SemiBold'/>
+      <Setter Property='Background' Value='#FF6A1A'/><Setter Property='Foreground' Value='#0E1014'/><Setter Property='FontWeight' Value='SemiBold'/>
     </Style>
     <Style x:Key='Danger' TargetType='Button' BasedOn='{StaticResource Btn}'>
-      <Setter Property='Background' Value='#FF6B81'/><Setter Property='Foreground' Value='#0E1014'/><Setter Property='FontWeight' Value='SemiBold'/>
+      <Setter Property='Background' Value='#FF4D5E'/><Setter Property='Foreground' Value='#0E1014'/><Setter Property='FontWeight' Value='SemiBold'/>
     </Style>
     <Style x:Key='Ghost' TargetType='Button' BasedOn='{StaticResource Btn}'>
-      <Setter Property='Background' Value='Transparent'/><Setter Property='Foreground' Value='#8B9BFF'/><Setter Property='Padding' Value='10,5'/>
+      <Setter Property='Background' Value='Transparent'/><Setter Property='Foreground' Value='#FF6A1A'/><Setter Property='Padding' Value='10,5'/>
     </Style>
 
     <Style x:Key='Check' TargetType='CheckBox'>
@@ -421,10 +448,10 @@ class Ui
           </Border>
           <ControlTemplate.Triggers>
             <Trigger Property='IsChecked' Value='True'>
-              <Setter TargetName='box' Property='Background' Value='#8B9BFF'/><Setter TargetName='box' Property='BorderBrush' Value='#8B9BFF'/>
+              <Setter TargetName='box' Property='Background' Value='#FF6A1A'/><Setter TargetName='box' Property='BorderBrush' Value='#FF6A1A'/>
               <Setter TargetName='tick' Property='Visibility' Value='Visible'/>
             </Trigger>
-            <Trigger Property='IsMouseOver' Value='True'><Setter TargetName='box' Property='BorderBrush' Value='#8B9BFF'/></Trigger>
+            <Trigger Property='IsMouseOver' Value='True'><Setter TargetName='box' Property='BorderBrush' Value='#FF6A1A'/></Trigger>
           </ControlTemplate.Triggers>
         </ControlTemplate>
       </Setter.Value></Setter>
@@ -442,7 +469,7 @@ class Ui
           </StackPanel>
           <ControlTemplate.Triggers>
             <Trigger Property='IsChecked' Value='True'>
-              <Setter TargetName='track' Property='Background' Value='#8B9BFF'/><Setter TargetName='knob' Property='HorizontalAlignment' Value='Right'/>
+              <Setter TargetName='track' Property='Background' Value='#FF6A1A'/><Setter TargetName='knob' Property='HorizontalAlignment' Value='Right'/>
             </Trigger>
           </ControlTemplate.Triggers>
         </ControlTemplate>
@@ -483,9 +510,23 @@ class Ui
 
       <!-- What did it find, and how much of it is safe? -->
       <Grid Margin='32,26,32,0'>
-        <StackPanel>
-          <TextBlock Text='AI Cleaner' FontSize='28' FontWeight='SemiBold' FontFamily='Segoe UI Variable Display, Segoe UI'/>
-          <TextBlock Text='See what Claude and Codex / ChatGPT left on this PC, and take the space back.' Foreground='{StaticResource Dim}' Margin='0,3,0,0'/>
+        <Image x:Name='Mascot' Width='88' Height='88' Margin='-8,-6,0,0' HorizontalAlignment='Left' VerticalAlignment='Top' RenderTransformOrigin='0.5,0.5'>
+          <Image.RenderTransform><TransformGroup><RotateTransform/><TranslateTransform/></TransformGroup></Image.RenderTransform>
+          <Image.Triggers><EventTrigger RoutedEvent='Loaded'><BeginStoryboard>
+            <!-- placeholder idle animation -->
+            <Storyboard RepeatBehavior='Forever' AutoReverse='True'>
+              <DoubleAnimation Storyboard.TargetProperty='(UIElement.RenderTransform).(TransformGroup.Children)[1].(TranslateTransform.Y)' From='0' To='-6' Duration='0:0:1.1'>
+                <DoubleAnimation.EasingFunction><SineEase EasingMode='EaseInOut'/></DoubleAnimation.EasingFunction>
+              </DoubleAnimation>
+              <DoubleAnimation Storyboard.TargetProperty='(UIElement.RenderTransform).(TransformGroup.Children)[0].(RotateTransform.Angle)' From='-3' To='3' Duration='0:0:1.1'>
+                <DoubleAnimation.EasingFunction><SineEase EasingMode='EaseInOut'/></DoubleAnimation.EasingFunction>
+              </DoubleAnimation>
+            </Storyboard>
+          </BeginStoryboard></EventTrigger></Image.Triggers>
+        </Image>
+        <StackPanel Margin='96,0,0,0'>
+          <TextBlock Text='Who Ate My Disk?' FontSize='28' FontWeight='SemiBold' FontFamily='Segoe UI Variable Display, Segoe UI'/>
+          <Border Background='{StaticResource Card}' BorderBrush='{StaticResource Line}' BorderThickness='1' CornerRadius='4,12,12,12' Padding='12,6' Margin='0,6,0,0' HorizontalAlignment='Left'><TextBlock x:Name='Speech' Text='Hi. Let me look around.'/></Border>
           <StackPanel Orientation='Horizontal' Margin='0,10,0,0'>
             <TextBlock Text='&#xE72E;' FontFamily='{StaticResource Icons}' Foreground='#3DDC97' VerticalAlignment='Center' Margin='0,1,7,0'/>
             <TextBlock Text='Never touched: logins, settings, skills, plugins and memory.' Foreground='#3DDC97'/>
@@ -507,6 +548,7 @@ class Ui
           </StackPanel>
         </Border>
         <Button x:Name='History' DockPanel.Dock='Right' Style='{StaticResource Btn}' Content='History' Margin='8,0,0,0'/>
+        <Button x:Name='Share' DockPanel.Dock='Right' Style='{StaticResource Btn}' Content='Share my bill' Margin='8,0,0,0'/>
         <Button x:Name='Rescan' DockPanel.Dock='Right' Style='{StaticResource Btn}' Content='Rescan' Margin='18,0,0,0'/>
         <CheckBox x:Name='Recycle' DockPanel.Dock='Right' Style='{StaticResource Switch}' IsChecked='True' VerticalAlignment='Center'
                   Content='Move to Recycle Bin instead of deleting'/>
@@ -604,12 +646,77 @@ class Ui
 </Window>";
 }
 
+// The shareable "storage bill": app names and sizes only, never paths or user names.
+static class Bill
+{
+    public const string RepoUrl = "github.com/HydrogenB/who-ate-my-disk";
+
+    public static BitmapImage Mascot()
+    {
+        var img = new BitmapImage();
+        img.BeginInit();
+        img.StreamSource = Assembly.GetExecutingAssembly().GetManifestResourceStream("mascot.png");
+        img.CacheOption = BitmapCacheOption.OnLoad;
+        img.EndInit(); img.Freeze();
+        return img;
+    }
+
+    public static BitmapSource Render(List<Row> rows)
+    {
+        var card = (FrameworkElement)XamlReader.Parse(Xaml);
+        ((Image)card.FindName("M")).Source = Mascot();
+        ((TextBlock)card.FindName("Big")).Text = Core.Human(rows.Sum(r => r.Size));
+        ((TextBlock)card.FindName("Url")).Text = RepoUrl;
+        var lines = (Panel)card.FindName("Lines");
+        foreach (var g in rows.GroupBy(r => r.Target.App).OrderByDescending(x => x.Sum(r => r.Size)))
+        {
+            var line = new DockPanel { Margin = new Thickness(0, 3, 0, 3) };
+            var size = new TextBlock { Text = Core.Human(g.Sum(r => r.Size)), FontSize = 24, FontWeight = FontWeights.SemiBold, Foreground = Brushes.White };
+            DockPanel.SetDock(size, Dock.Right);
+            line.Children.Add(size);
+            line.Children.Add(new TextBlock { Text = g.Key, FontSize = 24, Foreground = new SolidColorBrush(Color.FromRgb(0x8B, 0x93, 0xA1)) });
+            lines.Children.Add(line);
+        }
+        card.Measure(new Size(1200, 630)); card.Arrange(new Rect(0, 0, 1200, 630)); card.UpdateLayout();
+        var bmp = new RenderTargetBitmap(1200, 630, 96, 96, PixelFormats.Pbgra32);
+        bmp.Render(card); bmp.Freeze();
+        return bmp;
+    }
+
+    public static void Save(BitmapSource bmp, string file)
+    {
+        var enc = new PngBitmapEncoder();
+        enc.Frames.Add(BitmapFrame.Create(bmp));
+        using (FileStream fs = File.Create(file)) enc.Save(fs);
+    }
+
+    const string Xaml = @"
+<Border xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'
+        Width='1200' Height='630' Background='#0E1014' TextElement.FontFamily='Segoe UI Variable Display, Segoe UI'>
+  <Grid Margin='72,52'>
+    <StackPanel>
+      <TextBlock Text='My AI agents ate' FontSize='40' Foreground='#8B93A1'/>
+      <TextBlock x:Name='Big' FontSize='132' FontWeight='Bold' Foreground='#FF6A1A' Margin='-6,-16,0,-8'/>
+      <TextBlock Text='of my disk.' FontSize='40' Foreground='#E8EAED'/>
+      <StackPanel x:Name='Lines' Width='520' HorizontalAlignment='Left' Margin='0,22,0,0'/>
+    </StackPanel>
+    <Image x:Name='M' Width='256' Height='256' HorizontalAlignment='Right' VerticalAlignment='Top' Margin='0,10,10,0'/>
+    <StackPanel VerticalAlignment='Bottom' HorizontalAlignment='Right'>
+      <TextBlock Text='How much did yours eat?' FontSize='30' FontWeight='SemiBold' Foreground='#E8EAED' HorizontalAlignment='Right'/>
+      <TextBlock x:Name='Url' FontSize='22' Foreground='#8B93A1' Margin='0,4,0,0' HorizontalAlignment='Right'/>
+    </StackPanel>
+  </Grid>
+</Border>";
+}
+
 static class Program
 {
     [STAThread]
     static int Main(string[] args)
     {
         if (args.Length > 0 && args[0] == "--selftest") return SelfTest();
+        // Scan only (nothing is deleted) and write the shareable bill image.
+        if (args.Length > 1 && args[0] == "--bill") { Bill.Save(Bill.Render(Core.Scan(DateTime.MaxValue)), args[1]); return 0; }
         new Application().Run(new Ui().Build());
         return 0;
     }

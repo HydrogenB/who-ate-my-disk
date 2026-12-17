@@ -1,28 +1,39 @@
-# AI Cleaner
+# Who Ate My Disk?
 
-A small Windows app that shows what **Claude** (Claude Code, Claude Desktop) and **Codex / ChatGPT** left on your disk, explains each item in plain words, and deletes only what you approve.
+**Your AI coding agents are eating your SSD.**
 
-One `.exe`, about 100 KB. No installer, no runtime to download, no network access.
+Find out what Claude Code, Claude Desktop and Codex / ChatGPT left on your PC, in plain words, and take the space back.
 
-## Who it is for
+![My AI agents ate 29.52 GB of my disk](assets/bill.png)
+
+- See every leftover, what it is, and what you lose if you delete it.
+- Nothing is deleted until you approve a list.
+- Logins, settings, skills, plugins and memory are never touched.
+- Your data stays on your machine. No account, no API key, no telemetry, no network access.
+- One `.exe`, about 150 KB. No installer, no runtime to download.
+
+**How much did yours eat?**
+
+## Try it
+
+1. Download `WhoAteMyDisk.exe` from Releases and run it. It scans on start and deletes nothing.
+2. Press **Share my bill** to get the image above for your own machine. It contains app names and sizes only: no paths, user names or project names.
+3. Tick what you want gone, press **Clean**, confirm.
+
+Windows SmartScreen may warn because the file is unsigned: *More info → Run anyway*, or build it yourself (below).
+Close Claude and Codex before cleaning. Files they hold open are skipped and reported.
+
+## What you can ask it
 
 | You say | The app answers |
 |---|---|
 | "What is this folder? Can I delete it?" | Every item says what it is and what you lose, with a **Safe to delete** or **Check first** label. |
-| "I just want my space back." | It scans on start and pre-selects only the safe items. One button cleans them. |
-| "Show me the list first, I'll approve." | Nothing is deleted before a confirmation that lists every item and its size. |
+| "I just want my space back." | Only the safe items are pre-selected. One button cleans them. |
+| "Show me the list first, I'll approve." | A confirmation lists every item and its size before anything happens. |
 | "I quit Claude but still use Codex." | Items are grouped by app, with *Select all / none* per app. |
 | "Don't break my login, skills or memory." | Those are not in the scan list at all. Default is the Recycle Bin, not permanent delete. |
 | "What did I delete earlier?" | A summary after each cleanup, and a **History** log. |
 | "Only the old stuff." | Age filter: any age, or older than 7 / 30 / 90 days. |
-
-## Use
-
-1. Download `AICleaner.exe` from Releases and run it. Windows SmartScreen may warn because the file is unsigned: *More info → Run anyway*, or build it yourself (below).
-2. Review the list. Tick what you want gone.
-3. Press **Clean** and confirm.
-
-Close Claude and Codex first. Files they hold open are skipped and reported.
 
 ## What it scans
 
@@ -32,7 +43,7 @@ Close Claude and Codex first. Files they hold open are skipped and reported.
 | Claude Desktop | Web / GPU caches, crash dumps, logs | Cowork VM image, Cowork session files, bundled Claude Code downloads |
 | Codex / ChatGPT | Cache, tmp, logs, app web / GPU caches | Session transcripts, archived sessions, generated images, temp git clones, artifact sessions, `Documents\Codex` work folders |
 
-The exact folder list is the `Targets()` function at the top of [`src/AICleaner.cs`](src/AICleaner.cs). Adding an item is one line.
+The exact folder list is the `Targets()` function at the top of [`src/WhoAteMyDisk.cs`](src/WhoAteMyDisk.cs). Adding an item is one line.
 
 ## What it never touches
 
@@ -51,7 +62,14 @@ One exception to know about: *Cowork session files* (marked **Check first**) con
 - **Check first** items are never pre-selected.
 - Recycle Bin is the default. Space comes back when you empty the bin. Files too large for the bin are deleted directly by Windows.
 - The result is counted from what is really gone afterwards, not from what was attempted.
-- History is written to `%LOCALAPPDATA%\AICleaner\history.log`.
+- History is written to `%LOCALAPPDATA%\WhoAteMyDisk\history.log`.
+
+## Command line
+
+```
+WhoAteMyDisk.exe --bill bill.png     scan only, write the shareable image
+WhoAteMyDisk.exe --selftest          exit code 0 = pass
+```
 
 ## Build
 
@@ -61,13 +79,18 @@ Needs only Windows 10/11 (uses the C# compiler that ships with .NET Framework 4.
 build.cmd
 ```
 
-This compiles `AICleaner.exe` and runs the self-test (`AICleaner.exe --selftest`, exit code 0 = pass). The self-test covers path expansion, the age filter, skipped folders, junction safety, both delete modes and empty-folder cleanup, inside a throwaway temp folder.
+This compiles `WhoAteMyDisk.exe` and runs the self-test, which covers path expansion, the age filter, skipped folders, junction safety, both delete modes and empty-folder cleanup, inside a throwaway temp folder.
 
-## Limits
+## Not built yet
 
-- Windows x64 only.
-- English UI only.
-- Loose files directly in `%TEMP%` (for example `claude_*.py`) are not scanned, only the folders listed.
+Today the app looks at what is on disk now. It does not watch agents while they work, so it cannot say which session or command created a file. Planned, in this order:
+
+1. Storage receipt per session: what one agent run downloaded, installed and left behind, with the command that caused it and a confidence level for each attribution.
+2. Files agents create outside the project: Playwright browsers, package caches, virtual environments, downloaded models, Docker images. These are shared with your own work, so they will never be deleted automatically.
+3. Storage budget and a warning on large downloads.
+4. More agents (Cursor, Gemini CLI) and macOS.
+
+Other limits: Windows x64 only, English UI only, and loose files directly in `%TEMP%` are not scanned. The mascot has a placeholder idle animation.
 
 ## License
 
