@@ -639,6 +639,7 @@ class Ui
         dlgCancel.Click += delegate { if (dlg != null) dlg.TrySetResult(false); };
         RoutedEventHandler star = delegate { Open("https://" + Bill.RepoUrl); };
         Get<Button>("Star").Click += star; Get<Button>("DlgStar").Click += star;
+        Get<Button>("DlgBin").Click += delegate { Open("shell:RecycleBinFolder"); };
 
         Button lang = Get<Button>("Lang"); Get<TextBlock>("LangText").Text = L.NameOf(L.Lang);
         lang.Visibility = L.Codes.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
@@ -944,7 +945,7 @@ class Ui
         fold.BeginAnimation(ScaleTransform.ScaleYProperty, new DoubleAnimation(0, TimeSpan.FromMilliseconds(350)) { BeginTime = TimeSpan.FromMilliseconds(200), EasingFunction = new SineEase() });
     }
 
-    static string Line(RowVM r, string size) { return r.App + " \u00B7 " + r.Name + "   " + size; }
+    static string[] Line(RowVM r, string size, string warn = "") { return new[] { r.App + " \u00B7 " + r.Name, size, warn }; }
 
     async Task Clean()
     {
@@ -953,8 +954,8 @@ class Ui
         int mine = pick.Count(r => r.IsYours);
         DateTime limit = days == 0 ? DateTime.MaxValue : DateTime.Now.AddDays(-days);
         bool ok = await Ask(L.F(rb ? "clean.title.bin" : "clean.title.del", Core.Human(pick.Sum(r => r.Row.Size))),
-            (mine > 0 ? L.F("clean.body.mine", mine) : L.T("clean.body.junk")) + " " + L.T(rb ? "clean.body.bin" : "clean.body.del") + " " + (rb && pick.Any(r => r.Row.Target.Where != "") ? L.T("clean.body.wsl") + " " : "") + L.T("clean.body.close"),
-            pick.OrderByDescending(r => r.IsYours).Select(r => (r.IsYours ? "\u26A0  " : "") + Line(r, r.SizeText) + (r.IsYours ? "   \u00B7 " + r.RiskText : "")), L.T(rb ? "clean.ok.bin" : "clean.ok.del"), "Danger", true);
+            (mine > 0 ? L.F("clean.body.mine", mine) : L.T("clean.body.junk")) + " " + (rb && pick.Any(r => r.Row.Target.Where != "") ? L.T("clean.body.wsl") + " " : "") + L.T("clean.body.close"),
+            pick.OrderByDescending(r => r.IsYours).Select(r => Line(r, r.SizeText, r.IsYours ? "\u26A0  " + r.RiskText : "")), L.T(rb ? "clean.ok.bin" : "clean.ok.del"), "Danger", true, rb ? "bin?" : "del?");
         if (!ok) return;
 
         SetBusy(true); status.Text = L.T("status.cleaning"); SetMood("cleaning"); Say(L.T("say.munch"));
@@ -977,19 +978,20 @@ class Ui
         }).ToList());
         long freed = done.Sum(d => d.res[0]), failed = done.Sum(d => d.res[1]);
         string title = L.F(rb ? "done.title.bin" : "done.title.del", Core.Human(freed));
-        List<string> lines = done.Select(d => Line(d.r, Core.Human(d.res[0])) + (d.res[1] > 0 ? "   " + L.F("done.skipped", d.res[1].ToString("N0")) : "")).ToList();
+        List<string[]> lines = done.Select(d => Line(d.r, Core.Human(d.res[0]), d.res[1] > 0 ? L.F("done.skipped", d.res[1].ToString("N0")) : "")).ToList();
         try
         {
             Directory.CreateDirectory(Settings.Dir);
             var log = new List<string> { DateTime.Now.ToString("yyyy-MM-dd HH:mm") + "  " + title };
-            for (int i = 0; i < done.Count; i++) log.Add("    " + lines[i] + "   " + done[i].r.Folder);
+            for (int i = 0; i < done.Count; i++) log.Add("    " + string.Join("   ", lines[i]).TrimEnd() + "   " + done[i].r.Folder);
             File.AppendAllLines(LogPath, log);
         }
         catch (Exception) { } // the history file is a convenience; cleaning already happened
+        // The summary comes first; the disk is read again only after it is closed.
+        SetBusy(false); status.Text = ""; SetMood("done"); Say(L.F("say.burp", title));
+        await Ask(title, (failed > 0 ? L.F("done.body.failed", failed.ToString("N0")) : L.T("done.body.ok")) + " " + L.T("done.body.history"),
+            lines, L.T("dlg.done"), "Primary", false, rb ? "bin!" : "del!", Core.Human(freed));
         await Scan();
-        SetMood("done"); Say(L.F("say.burp", title));
-        await Ask(title, (rb ? L.T("done.body.bin") + " " : "") + (failed > 0 ? L.F("done.body.failed", failed.ToString("N0")) : L.T("done.body.ok")) + " " + L.T("done.body.history"),
-            lines, L.T("dlg.done"), "Primary", false, true);
     }
 
     void Share()
@@ -1016,7 +1018,7 @@ class Ui
         if (Settings.Get("ok." + a.Id) != "1") // asked once per agent: what leaves this PC, and what the agent cannot do
         {
             bool ok = await Ask(L.F("consent.title", a.Label), L.F("consent.body", a.Label),
-                rows.Take(4).Select(r => Line(r, r.SizeText)).Concat(new[] { "..." }), L.F("consent.ok", a.Label), "Primary", true);
+                rows.Take(4).Select(r => Line(r, r.SizeText)).Concat(new[] { new[] { "...", "", "" } }), L.F("consent.ok", a.Label), "Primary", true);
             if (!ok) return;
             Settings.Set("ok." + a.Id, "1");
         }
@@ -1060,9 +1062,20 @@ class Ui
     }
 
     // In-window dialog. With Cancel shown it gets the focus, so Enter never deletes by accident.
-    async Task<bool> Ask(string title, string body, IEnumerable<string> items, string okText, string okStyle, bool cancel, bool star = false)
+    // kind: "bin?" / "del?" ask before a clean, "bin!" / "del!" sum it up afterwards (big = the amount), null is a plain question.
+    async Task<bool> Ask(string title, string body, IEnumerable<string[]> items, string okText, string okStyle, bool cancel, string kind = null, string big = null)
     {
-        Get<Button>("DlgStar").Visibility = star ? Visibility.Visible : Visibility.Collapsed;
+        bool hero = kind != null, after = big != null;
+        Get<UIElement>("DlgHero").Visibility = hero ? Visibility.Visible : Visibility.Collapsed;
+        Get<UIElement>("DlgStar").Visibility = Get<UIElement>("DlgBig").Visibility = after ? Visibility.Visible : Visibility.Collapsed;
+        Get<UIElement>("DlgBinRow").Visibility = kind == "bin!" ? Visibility.Visible : Visibility.Collapsed;
+        dlgTitle.Visibility = after ? Visibility.Collapsed : Visibility.Visible; // still set: the history and the tests read it
+        dlgTitle.TextAlignment = hero ? TextAlignment.Center : TextAlignment.Left;
+        string tint = after ? "#3DDC97" : kind == "del?" ? "#FF5A52" : "#FFC233";
+        var icon = Get<TextBlock>("DlgIcon"); icon.Text = after ? "\uE73E" : kind == "del?" ? "\uE7BA" : "\uE74D"; icon.Foreground = Palette.Hex(tint);
+        Get<Border>("DlgIconBox").Background = Palette.Hex("#33" + tint.Substring(1));
+        Get<TextBlock>("DlgBig").Text = big;
+        Get<TextBlock>("DlgWhat").Text = hero ? L.T((after ? "done.what." : "clean.body.") + kind.Substring(0, 3)) : "";
         dlgTitle.Text = title; dlgBody.Text = body; dlgList.ItemsSource = items.ToList(); dlgOk.Content = okText;
         dlgCancel.Visibility = cancel ? Visibility.Visible : Visibility.Collapsed;
         dlgOk.Style = (Style)w.FindResource(okStyle);
@@ -1558,17 +1571,49 @@ class Ui
       <Border Background='#1A1D25' BorderBrush='{StaticResource Line}' BorderThickness='1' CornerRadius='22' Padding='30' Width='560'
               HorizontalAlignment='Center' VerticalAlignment='Center'>
         <StackPanel>
+          <!-- before and after a clean: an icon that says which kind, and after it the amount as the headline -->
+          <StackPanel x:Name='DlgHero' Visibility='Collapsed' Margin='0,0,0,10'>
+            <Border x:Name='DlgIconBox' Width='44' Height='44' CornerRadius='22' HorizontalAlignment='Center'>
+              <TextBlock x:Name='DlgIcon' FontFamily='{StaticResource Icons}' FontSize='19' HorizontalAlignment='Center' VerticalAlignment='Center'/>
+            </Border>
+            <TextBlock x:Name='DlgBig' FontSize='54' FontWeight='Bold' FontFamily='{StaticResource Display}' HorizontalAlignment='Center' Margin='0,4,0,-8'>
+              <TextBlock.Foreground>
+                <LinearGradientBrush StartPoint='0,0' EndPoint='1,0'><GradientStop Color='#FF6A1A' Offset='0'/><GradientStop Color='#FFC233' Offset='1'/></LinearGradientBrush>
+              </TextBlock.Foreground>
+            </TextBlock>
+          </StackPanel>
           <TextBlock x:Name='DlgTitle' FontSize='22' FontWeight='SemiBold' TextWrapping='Wrap' FontFamily='{StaticResource Display}'/>
-          <TextBlock x:Name='DlgBody' Foreground='{StaticResource Dim}' TextWrapping='Wrap' Margin='0,10,0,14' LineHeight='21'/>
-          <Border Background='#111318' CornerRadius='12' Padding='14,10'>
+          <TextBlock x:Name='DlgWhat' FontSize='14.5' Foreground='#C9CED6' TextWrapping='Wrap' TextAlignment='Center' Margin='0,4,0,0'/>
+          <!-- the one thing left to do, with the button that does it -->
+          <Border x:Name='DlgBinRow' Visibility='Collapsed' Background='#221A10' BorderBrush='#4A3516' BorderThickness='1' CornerRadius='12' Padding='14,8,8,8' Margin='0,16,0,0'>
+            <DockPanel>
+              <Button x:Name='DlgBin' DockPanel.Dock='Right' Style='{StaticResource Btn}' Content='[[done.bin.open]]' Margin='12,0,0,0' VerticalAlignment='Center'/>
+              <TextBlock Text='&#xE74D;' FontFamily='{StaticResource Icons}' Foreground='#FFC233' VerticalAlignment='Center' Margin='0,1,10,0'/>
+              <TextBlock Text='[[done.body.bin]]' Foreground='#F2D9A6' TextWrapping='Wrap' VerticalAlignment='Center'/>
+            </DockPanel>
+          </Border>
+          <TextBlock x:Name='DlgBody' Foreground='{StaticResource Dim}' TextWrapping='Wrap' Margin='0,12,0,12' LineHeight='21'/>
+          <Border Background='#111318' CornerRadius='12' Padding='16,8'>
             <ScrollViewer MaxHeight='230' VerticalScrollBarVisibility='Auto'>
               <ItemsControl x:Name='DlgList'>
-                <ItemsControl.ItemTemplate><DataTemplate><TextBlock Text='{Binding}' Margin='0,3' TextTrimming='CharacterEllipsis'/></DataTemplate></ItemsControl.ItemTemplate>
+                <ItemsControl.ItemTemplate><DataTemplate>
+                  <DockPanel Margin='0,5'>
+                    <TextBlock DockPanel.Dock='Right' Text='{Binding [1]}' FontWeight='SemiBold' Margin='18,0,4,0'/>
+                    <StackPanel>
+                      <TextBlock Text='{Binding [0]}' Foreground='#C9CED6' TextTrimming='CharacterEllipsis'/>
+                      <TextBlock Text='{Binding [2]}' Foreground='#FF8A7A' FontSize='12' Margin='0,1,0,0'>
+                        <TextBlock.Style><Style TargetType='TextBlock'><Style.Triggers>
+                          <DataTrigger Binding='{Binding [2]}' Value=''><Setter Property='Visibility' Value='Collapsed'/></DataTrigger>
+                        </Style.Triggers></Style></TextBlock.Style>
+                      </TextBlock>
+                    </StackPanel>
+                  </DockPanel>
+                </DataTemplate></ItemsControl.ItemTemplate>
               </ItemsControl>
             </ScrollViewer>
           </Border>
           <!-- shown after a clean: the moment the app has just been useful -->
-          <Button x:Name='DlgStar' Style='{StaticResource Btn}' Visibility='Collapsed' HorizontalAlignment='Stretch' Margin='0,14,0,0'>
+          <Button x:Name='DlgStar' Style='{StaticResource Ghost}' Visibility='Collapsed' HorizontalAlignment='Left' Margin='-8,14,0,-46'>
             <StackPanel Orientation='Horizontal'>
               <TextBlock Text='&#xE735;' FontFamily='{StaticResource Icons}' Foreground='#FFC233' Margin='0,2,10,0'/>
               <TextBlock Text='[[star.cta]]'/>

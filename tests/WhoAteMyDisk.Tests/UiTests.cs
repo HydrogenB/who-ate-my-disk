@@ -177,8 +177,13 @@ public class UiTests
         WaitDialog(L.F("done.title.bin", Human(junk)));
         Assert.AreEqual(Visibility.Visible, Vis("DlgStar"));
         Click("DlgStar"); Assert.AreEqual("https://" + Bill.RepoUrl, Sandbox.Launched.Last());
-        Click("DlgOk"); WaitIdle();
+        Assert.AreEqual(Human(junk), Text("DlgBig")); Assert.AreEqual(L.T("done.what.bin"), Text("DlgWhat"));
+        Assert.AreEqual(Visibility.Collapsed, Vis("DlgTitle"), "the amount is the headline");
+        Click("DlgBin"); Assert.AreEqual("shell:RecycleBinFolder", Sandbox.Launched.Last());
         WaitSayStart("say.burp");
+        Assert.IsTrue(AllRows.Any(r => r.IsSafe), "the summary shows before the disk is read again");
+        Click("DlgOk"); WaitIdle();
+        Assert.IsFalse(AllRows.Any(r => r.IsSafe), "closing it reads the disk again");
 
         Assert.IsFalse(File.Exists(Fixture.Junk) || File.Exists(Fixture.CursorCache));
         Assert.IsTrue(File.Exists(Fixture.Chat) && File.Exists(Fixture.Memory) && File.Exists(Fixture.Vm) && File.Exists(Fixture.Npm));
@@ -208,11 +213,11 @@ public class UiTests
             {
                 Click("CleanBtn"); WaitDialog(L.F("clean.title.del", Human(AllRows)));
                 StringAssert.StartsWith(Text("DlgBody"), L.F("clean.body.mine", mine));
-                Assert.IsTrue(On(() => ((IEnumerable<string>)E<ItemsControl>("DlgList").ItemsSource).First().StartsWith("\u26A0")), "the irreplaceable ones come first, marked");
+                Assert.IsTrue(On(() => ((IEnumerable<string[]>)E<ItemsControl>("DlgList").ItemsSource).First()[2].StartsWith("\u26A0")), "the irreplaceable ones come first, marked");
                 Click("DlgOk");
                 Sandbox.WaitFor(() => Vis("Overlay") == Visibility.Visible && Text("DlgTitle").StartsWith(L.T("done.title.del").Split('{')[0]), "the done dialog");
             }
-            List<string> lines = On(() => ((IEnumerable<string>)E<ItemsControl>("DlgList").ItemsSource).ToList());
+            List<string> lines = On(() => ((IEnumerable<string[]>)E<ItemsControl>("DlgList").ItemsSource).Select(l => string.Join("   ", l)).ToList());
             StringAssert.Contains(Text("DlgBody"), L.F("done.body.failed", "2")); // the file in use + the item that failed
             string git = lines.Single(l => l.Contains(L.T("n.dl")));
             Assert.IsFalse(git.Contains(L.T("done.skipped").Split('{')[0]), "a file that vanished is not a failure: " + git);
