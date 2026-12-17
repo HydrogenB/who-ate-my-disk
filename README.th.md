@@ -8,16 +8,20 @@
 
 โปรแกรมล้างดิสก์สำหรับ Windows ฟรีและเป็น open source หาสิ่งที่ Claude Code, Claude Desktop, Codex / ChatGPT, Gemini, Cursor และตัวอื่น ๆ ทิ้งไว้ในเครื่อง อธิบายทุกรายการด้วยภาษาคน และล้างเฉพาะสิ่งที่คุณอนุมัติ
 
-[![Download](https://img.shields.io/github/v/release/HydrogenB/who-ate-my-disk?label=download&color=FF6A1A)](https://github.com/HydrogenB/who-ate-my-disk/releases/latest)
+<a href="https://github.com/HydrogenB/who-ate-my-disk/releases/latest/download/WhoAteMyDisk.exe"><img src="assets/download-th.svg" alt="ดาวน์โหลด WhoAteMyDisk.exe สำหรับ Windows" width="392"></a>
+
+<sub>Windows 10 / 11 · [รายละเอียดเวอร์ชัน](https://github.com/HydrogenB/who-ate-my-disk/releases/latest) · [English](README.md)</sub>
+
+[![Download](https://img.shields.io/github/v/release/HydrogenB/who-ate-my-disk?label=download&color=FF6A1A)](https://github.com/HydrogenB/who-ate-my-disk/releases/latest/download/WhoAteMyDisk.exe)
 [![License: MIT](https://img.shields.io/badge/license-MIT-3DDC97)](LICENSE)
 [![Stars](https://img.shields.io/github/stars/HydrogenB/who-ate-my-disk?color=FFC233)](https://github.com/HydrogenB/who-ate-my-disk/stargazers)
 ![Windows 10 / 11](https://img.shields.io/badge/Windows-10%20%2F%2011-6EA8FF)
 
-[**ดาวน์โหลด WhoAteMyDisk.exe**](https://github.com/HydrogenB/who-ate-my-disk/releases/latest) · [English](README.md)
-
 ![AI ของฉันกินดิสก์ไป 29.70 GB](assets/bill.png)
 
 **แล้วของคุณโดนกินไปเท่าไร?**
+
+<a href="https://github.com/HydrogenB/who-ate-my-disk/releases/latest/download/WhoAteMyDisk.exe"><img src="assets/download-th.svg" alt="ดาวน์โหลด WhoAteMyDisk.exe สำหรับ Windows" width="392"></a>
 
 </div>
 
@@ -38,7 +42,7 @@
 
 ## เริ่มใช้
 
-1. ดาวน์โหลด `WhoAteMyDisk.exe` จาก [Releases](https://github.com/HydrogenB/who-ate-my-disk/releases/latest) แล้วเปิด โปรแกรมจะดูอย่างเดียว ยังไม่ลบอะไร
+1. [**ดาวน์โหลด WhoAteMyDisk.exe**](https://github.com/HydrogenB/who-ate-my-disk/releases/latest/download/WhoAteMyDisk.exe) แล้วเปิด โปรแกรมจะดูอย่างเดียว ยังไม่ลบอะไร
 2. ดูยอดรวม แล้วเลือกสิ่งที่ต้องการ: **เอาแค่ขยะ**, **เลิกใช้ Claude แล้ว**, **เลิกใช้ Codex แล้ว**, **ของที่เครื่องมือโหลดมา** หรือ **ทั้งหมด** หรือเลือกทีละรายการเอง
 3. กด **ล้างเลย** อ่านรายการ แล้วยืนยัน
 

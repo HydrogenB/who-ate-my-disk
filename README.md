@@ -8,16 +8,20 @@
 
 A free disk cleaner for Windows that finds what Claude Code, Claude Desktop, Codex / ChatGPT, Gemini, Cursor and friends left on your PC, explains every item in plain words, and clears only what you approve.
 
-[![Download](https://img.shields.io/github/v/release/HydrogenB/who-ate-my-disk?label=download&color=FF6A1A)](https://github.com/HydrogenB/who-ate-my-disk/releases/latest)
+<a href="https://github.com/HydrogenB/who-ate-my-disk/releases/latest/download/WhoAteMyDisk.exe"><img src="assets/download.svg" alt="Download WhoAteMyDisk.exe for Windows" width="360"></a>
+
+<sub>Windows 10 / 11 · [Release notes](https://github.com/HydrogenB/who-ate-my-disk/releases/latest) · [ภาษาไทย](README.th.md)</sub>
+
+[![Download](https://img.shields.io/github/v/release/HydrogenB/who-ate-my-disk?label=download&color=FF6A1A)](https://github.com/HydrogenB/who-ate-my-disk/releases/latest/download/WhoAteMyDisk.exe)
 [![License: MIT](https://img.shields.io/badge/license-MIT-3DDC97)](LICENSE)
 [![Stars](https://img.shields.io/github/stars/HydrogenB/who-ate-my-disk?color=FFC233)](https://github.com/HydrogenB/who-ate-my-disk/stargazers)
 ![Windows 10 / 11](https://img.shields.io/badge/Windows-10%20%2F%2011-6EA8FF)
 
-[**Download WhoAteMyDisk.exe**](https://github.com/HydrogenB/who-ate-my-disk/releases/latest) · [ภาษาไทย](README.th.md)
-
 ![My AI agents ate 29.70 GB of my disk](assets/bill.png)
 
 **How much did yours eat?**
+
+<a href="https://github.com/HydrogenB/who-ate-my-disk/releases/latest/download/WhoAteMyDisk.exe"><img src="assets/download.svg" alt="Download WhoAteMyDisk.exe for Windows" width="360"></a>
 
 </div>
 
@@ -38,7 +42,7 @@ You build things with AI for a few weeks. One day Windows says the disk is full.
 
 ## Get started
 
-1. Download `WhoAteMyDisk.exe` from [Releases](https://github.com/HydrogenB/who-ate-my-disk/releases/latest) and run it. It only looks. Nothing is deleted.
+1. [**Download WhoAteMyDisk.exe**](https://github.com/HydrogenB/who-ate-my-disk/releases/latest/download/WhoAteMyDisk.exe) and open it. It only looks. Nothing is deleted.
 2. Read the total. Pick what you want: **Just the junk**, **I stopped using Claude**, **I stopped using Codex**, **Tool downloads** or **Everything**. Or pick single items.
 3. Press **Clean up**, read the list, confirm.
 
