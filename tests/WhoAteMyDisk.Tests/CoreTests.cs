@@ -90,14 +90,39 @@ public class CoreTests
     public void Recycle_moves_files_and_retries_one_by_one_when_a_batch_fails()
     {
         string a = Sandbox.Write(Path.Combine(t, @"sub\a.txt"), 200), locked = Sandbox.Write(Path.Combine(t, @"sub\locked.txt"), 100);
-        var files = new List<FileInfo> { Info(a), Info(locked) };
-        long[] r;
+        string top = Sandbox.Write(Path.Combine(t, "top.txt"), 10), topLocked = Sandbox.Write(Path.Combine(t, "top-locked.txt"), 1);
+        string before = Sandbox.Write(Path.Combine(t, @"a-ok\x.txt"), 20), after = Sandbox.Write(Path.Combine(t, @"z-ok\y.txt"), 30);
+        var files = new[] { a, locked, top, topLocked, before, after }.Select(Info).ToList();
+        long[] r; int steps = 0;
         using (File.Open(locked, FileMode.Open, FileAccess.Read, FileShare.None))
-            r = Core.Clean(new List<string> { t }, Skip, files, true, false);
-        Assert.AreEqual(200, r[0]); Assert.AreEqual(1, r[1]);
-        Assert.IsFalse(File.Exists(a));
-        r = Core.Clean(new List<string> { t }, Skip, new List<FileInfo> { Info(locked) }, true, false);
-        Assert.AreEqual(100, r[0]); Assert.AreEqual(0, r[1]);
+        using (File.Open(topLocked, FileMode.Open, FileAccess.Read, FileShare.None))
+            r = Core.Clean(new List<string> { t }, Skip, files, true, false, n => steps += n);
+        Assert.AreEqual(260, r[0], "everything but the two locked files"); Assert.AreEqual(2, r[1]);
+        Assert.AreEqual(6, steps, "progress counts every file once");
+        Assert.IsFalse(File.Exists(a) || File.Exists(top) || Directory.Exists(Path.GetDirectoryName(before)) || Directory.Exists(Path.GetDirectoryName(after)));
+        r = Core.Clean(new List<string> { t }, Skip, new List<FileInfo> { Info(locked), Info(topLocked) }, true, false);
+        Assert.AreEqual(101, r[0]); Assert.AreEqual(0, r[1]);
+        Assert.IsTrue(Directory.Exists(t), "the root itself stays");
+    }
+
+    [TestMethod]
+    public void Recycle_sends_a_fully_picked_folder_as_one_item_but_not_one_holding_unpicked_skipped_linked_or_unreadable_things()
+    {
+        string whole = Sandbox.Write(Path.Combine(t, @"cache\deep\a"), 10); Sandbox.Write(Path.Combine(t, @"cache\b"), 10); Directory.CreateDirectory(Path.Combine(t, @"cache\empty"));
+        string partPicked = Sandbox.Write(Path.Combine(t, @"part\picked"), 10), notPicked = Sandbox.Write(Path.Combine(t, @"part\new"), 10);
+        string withSkip = Sandbox.Write(Path.Combine(t, @"keep\f"), 10); Sandbox.Write(Path.Combine(t, @"keep\memory\m"), 10);
+        string withLink = Sandbox.Write(Path.Combine(t, @"linked\f"), 10); Sandbox.Junction(Path.Combine(t, @"linked\out"), Sandbox.Make("outside-" + Guid.NewGuid().ToString("N")));
+        string withShut = Sandbox.Write(Path.Combine(t, @"shut\f"), 10); Directory.CreateDirectory(Path.Combine(t, @"shut\no-entry"));
+        Directory.CreateDirectory(Path.Combine(t, "bare")); // nothing in it: left for pruning
+        var files = Directory.GetFiles(Path.Combine(t, "cache"), "*", SearchOption.AllDirectories).Concat(new[] { partPicked, withSkip, withLink, withShut }).Select(Info).ToList();
+        Sandbox.Deny(Path.Combine(t, @"shut\no-entry"));
+        long[] r;
+        try { r = Core.Clean(new List<string> { t }, Skip, files, true, false); }
+        finally { Sandbox.Allow(Path.Combine(t, @"shut\no-entry")); }
+        Assert.AreEqual(60, r[0]); Assert.AreEqual(0, r[1]);
+        Assert.IsFalse(Directory.Exists(Path.Combine(t, "cache")), "the whole folder went");
+        Assert.IsTrue(File.Exists(notPicked) && File.Exists(Path.Combine(t, @"keep\memory\m")) && Directory.Exists(Path.Combine(t, @"linked\out")));
+        Assert.IsFalse(File.Exists(partPicked) || File.Exists(withSkip) || File.Exists(withLink) || File.Exists(withShut));
         Assert.IsTrue(Directory.Exists(t), "the root itself stays");
     }
 

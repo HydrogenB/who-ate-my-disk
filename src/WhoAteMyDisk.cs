@@ -231,22 +231,34 @@ public static class Core
 
     // Deletes the files, then removes folders left empty. Returns { bytes freed, files that could not be deleted },
     // counted by checking what is really gone afterwards. Roots matched by a wildcard are removed too once empty.
-    public static long[] Clean(Row row, bool recycle)
+    // step is told how many files were just handled, so the window can show progress.
+    public static long[] Clean(Row row, bool recycle, Action<int> step = null)
     {
         // Windows has no Recycle Bin for network paths such as WSL: there, files are deleted directly.
-        return Clean(row.Roots, row.Target.Skip, row.Files, recycle && row.Target.Where == "", Path.GetFileName(row.Target.Pattern).Contains("*"));
+        return Clean(row.Roots, row.Target.Skip, row.Files, recycle && row.Target.Where == "", Path.GetFileName(row.Target.Pattern).Contains("*"), step);
     }
 
-    public static long[] Clean(List<string> roots, string[] skip, List<FileInfo> files, bool recycle, bool removeRoots)
+    public static long[] Clean(List<string> roots, string[] skip, List<FileInfo> files, bool recycle, bool removeRoots, Action<int> step = null)
     {
+        step = step ?? (n => { });
         if (recycle)
         {
-            for (int i = 0; i < files.Count; i += 200)
+            // The Recycle Bin is slow per item and package caches hold tens of thousands of small files, so a folder
+            // whose every file is picked goes in as one item. Everything else goes file by file.
+            var picked = new HashSet<string>(files.Select(f => f.FullName), StringComparer.OrdinalIgnoreCase);
+            var items = new List<KeyValuePair<string, int>>(); var covered = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (string root in roots) Whole(root, skip, picked, removeRoots, items, covered);
+            items.AddRange(files.Where(f => !covered.Contains(f.FullName)).Select(f => new KeyValuePair<string, int>(f.FullName, 1)));
+            for (int i = 0; i < items.Count; i += 200)
             {
-                List<FileInfo> batch = files.Skip(i).Take(200).ToList();
+                List<KeyValuePair<string, int>> batch = items.Skip(i).Take(200).ToList();
                 // A locked file can abort a whole batch, so retry the survivors one by one.
-                if (Recycle(batch.Select(f => f.FullName)) != 0)
-                    foreach (FileInfo f in batch) if (File.Exists(f.FullName)) Recycle(new[] { f.FullName });
+                if (Recycle(batch.Select(k => k.Key)) != 0)
+                    foreach (var k in batch)
+                        if (File.Exists(k.Key)) Recycle(new[] { k.Key });
+                        else if (Directory.Exists(k.Key) && Recycle(new[] { k.Key }) != 0) // a locked file inside: the rest go one by one
+                            foreach (FileInfo f in files) if (f.FullName.StartsWith(k.Key + "\\", StringComparison.OrdinalIgnoreCase) && File.Exists(f.FullName)) Recycle(new[] { f.FullName });
+                step(batch.Sum(k => k.Value));
             }
         }
         else
@@ -256,12 +268,37 @@ public static class Core
                 try { File.SetAttributes(f.FullName, FileAttributes.Normal); } catch (Exception) { } // some file systems (WSL) refuse; still try to delete
                 try { File.Delete(f.FullName); }
                 catch (Exception) { } // in use or access denied: counted below
+                step(1);
             }
         }
         long freed = 0, failed = 0;
         foreach (FileInfo f in files) { if (File.Exists(f.FullName)) failed++; else freed += f.Length; }
         foreach (string root in roots) Prune(root, skip, !removeRoots);
         return new[] { freed, failed };
+    }
+
+    // Returns how many files are under dir when all of them are picked and nothing under it is skipped or a link; else -1.
+    // The top-most such folders (a root only when it may go) are added to items, and their files to covered.
+    static int Whole(string dir, string[] skip, HashSet<string> picked, bool mayGo, List<KeyValuePair<string, int>> items, HashSet<string> covered)
+    {
+        int start = items.Count;
+        try
+        {
+            string[] own = Directory.GetFiles(dir);
+            bool whole = own.All(picked.Contains);
+            int n = own.Length;
+            foreach (DirectoryInfo d in new DirectoryInfo(dir).GetDirectories())
+            {
+                int c = IsLink(d) || skip.Contains(d.Name, StringComparer.OrdinalIgnoreCase) ? -1 : Whole(d.FullName, skip, picked, true, items, covered);
+                if (c < 0) whole = false; else n += c;
+            }
+            if (!whole || !mayGo) return -1;
+            items.RemoveRange(start, items.Count - start); // the folder goes as one item instead of its subfolders
+            if (n > 0) items.Add(new KeyValuePair<string, int>(dir, n)); // an empty folder is left to Prune
+            foreach (string f in own) covered.Add(f);
+            return n;
+        }
+        catch (Exception) { return -1; } // unreadable: its files go one by one
     }
 
     static void Prune(string dir, string[] skip, bool isRoot)
@@ -738,7 +775,7 @@ class Ui
         else { var _ = AskAgent(L.F("ask.item", row.Name, row.App)); }
     }
 
-    void SetBusy(bool on) { main.IsEnabled = !on; busy.Visibility = on ? Visibility.Visible : Visibility.Collapsed; }
+    void SetBusy(bool on) { main.IsEnabled = !on; busy.Visibility = on ? Visibility.Visible : Visibility.Collapsed; busy.IsIndeterminate = true; }
 
     // reuse: draw the last result again (after a language switch) instead of reading the disk.
     async Task Scan(bool reuse = false)
@@ -884,6 +921,15 @@ class Ui
         syncing = true; safeToggle.IsChecked = safe.Count > 0 && safe.All(r => r.IsChecked); syncing = false;
     }
 
+    // A cleaned item fades and folds away, so the list shows the work getting done. Items with files left stay.
+    void Vanish(RowVM r)
+    {
+        var c = (FrameworkElement)(safeList.ItemContainerGenerator.ContainerFromItem(r) ?? reviewList.ItemContainerGenerator.ContainerFromItem(r));
+        var fold = new ScaleTransform(); c.LayoutTransform = fold;
+        c.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(0, TimeSpan.FromMilliseconds(300)));
+        fold.BeginAnimation(ScaleTransform.ScaleYProperty, new DoubleAnimation(0, TimeSpan.FromMilliseconds(350)) { BeginTime = TimeSpan.FromMilliseconds(200), EasingFunction = new SineEase() });
+    }
+
     static string Line(RowVM r, string size) { return r.App + " \u00B7 " + r.Name + "   " + size; }
 
     async Task Clean()
@@ -900,10 +946,19 @@ class Ui
         SetBusy(true); status.Text = L.T("status.cleaning"); SetMood("cleaning"); Say(L.T("say.munch"));
         // With an age filter, leave files changed since the scan; drop files already gone (nothing to delete, and nothing failed).
         if (days > 0) foreach (RowVM r in pick) r.Row.Files.RemoveAll(f => { try { f.Refresh(); return !f.Exists || f.LastWriteTime >= limit; } catch (Exception) { return true; } });
+        // Progress: the bar fills by files handled, and the assistant names the item being cleaned.
+        int total = pick.Sum(r => r.Row.Files.Count), handled = 0;
+        busy.IsIndeterminate = false; busy.Maximum = Math.Max(total, 1); busy.Value = 0;
+        IProgress<int> files = new Progress<int>(n => {
+            handled += n; busy.Value = handled;
+            status.Text = L.F("status.cleaning.n", handled.ToString("N0"), total.ToString("N0"), handled * 100 / Math.Max(total, 1)); });
+        IProgress<int> item = new Progress<int>(i => Say(L.F("say.munch.item", pick[i].Name, i + 1, pick.Count)));
+        IProgress<int> gone = new Progress<int>(i => Vanish(pick[i]));
         // One item failing (a folder that vanished, a drive that went away) must not stop the others.
-        var done = await Task.Run(() => pick.Select(r =>
+        var done = await Task.Run(() => pick.Select((r, i) =>
         {
-            try { return new { r, res = Core.Clean(r.Row, rb) }; }
+            item.Report(i);
+            try { long[] res = Core.Clean(r.Row, rb, files.Report); if (res[1] == 0) gone.Report(i); return new { r, res }; }
             catch (Exception) { return new { r, res = new long[] { 0, r.Row.Files.Count } }; }
         }).ToList());
         long freed = done.Sum(d => d.res[0]), failed = done.Sum(d => d.res[1]);
