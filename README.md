@@ -83,7 +83,11 @@ What the helper can and cannot do:
 
 ### Share your bill
 
-**Share my bill** makes the picture at the top of this page from your own numbers and copies it to the clipboard. It has app names and sizes only: no file names, user names or project names.
+**Share my bill** makes a picture from your own numbers: a tall one for phones and stories (copied to the clipboard) and a wide one like the top of this page. Both carry a QR code to this page.
+
+<img src="assets/bill-tall.png" width="300" alt="The tall share picture for phones">
+
+ It has app names and sizes only: no file names, user names or project names.
 
 ### In your language
 

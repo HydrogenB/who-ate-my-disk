@@ -871,8 +871,8 @@ class Ui
         string file = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyPictures), "who-ate-my-disk.png");
         try
         {
-            BitmapSource bmp = Bill.Render(ai);
-            Bill.Save(bmp, file);
+            BitmapSource bmp = Bill.Render(ai, true); // phones first: the tall one is what gets copied
+            Bill.Save(bmp, file); Bill.Save(Bill.Render(ai), file.Replace(".png", "-wide.png"));
             try { Clipboard.SetImage(bmp); } catch (Exception) { } // clipboard busy: the file is still saved
             Say(L.T("say.share.ok"));
         }
@@ -1555,9 +1555,11 @@ static class Bill
     }
     public static BitmapImage Icon() { return Png("mascot.png"); }
 
-    public static BitmapSource Render(List<Row> rows)
+    // tall: 1080x1920 for phones and stories; otherwise 1200x630 for link previews.
+    public static BitmapSource Render(List<Row> rows, bool tall = false)
     {
-        var card = (FrameworkElement)XamlReader.Parse(Xaml);
+        var card = (FrameworkElement)XamlReader.Parse(tall ? Tall : Xaml);
+        int width = tall ? 1080 : 1200, height = tall ? 1920 : 630; double k = tall ? 1.7 : 1;
         ((Image)card.FindName("Qr")).Source = Png("qr.png");
         ((TextBlock)card.FindName("Big")).Text = Core.Human(rows.Sum(r => r.Size));
         ((TextBlock)card.FindName("Url")).Text = RepoUrl;
@@ -1569,17 +1571,17 @@ static class Bill
         {
             long size = g.Sum(r => r.Size); Brush colour = Palette.For(g.Key);
             bar.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(Math.Max(size, 1), GridUnitType.Star), MinWidth = 14 });
-            var seg = new Border { Background = colour, CornerRadius = new CornerRadius(7), Margin = new Thickness(0, 0, 6, 0) };
+            var seg = new Border { Background = colour, CornerRadius = new CornerRadius(7 * k), Margin = new Thickness(0, 0, 6, 0) };
             Grid.SetColumn(seg, bar.ColumnDefinitions.Count - 1); bar.Children.Add(seg);
-            var line = new DockPanel { Margin = new Thickness(0, 4, 0, 4) };
-            var amount = new TextBlock { Text = Core.Human(size), FontSize = 25, FontWeight = FontWeights.SemiBold, Foreground = Brushes.White };
+            var line = new DockPanel { Margin = new Thickness(0, 4 * k, 0, 4 * k) };
+            var amount = new TextBlock { Text = Core.Human(size), FontSize = 25 * k, FontWeight = FontWeights.SemiBold, Foreground = Brushes.White };
             DockPanel.SetDock(amount, Dock.Right); line.Children.Add(amount);
-            line.Children.Add(new Border { Width = 14, Height = 14, CornerRadius = new CornerRadius(7), Background = colour, Margin = new Thickness(0, 2, 14, 0), VerticalAlignment = VerticalAlignment.Center });
-            line.Children.Add(new TextBlock { Text = g.Key, FontSize = 25, Foreground = Palette.Hex("#C9CED6") });
+            line.Children.Add(new Border { Width = 14 * k, Height = 14 * k, CornerRadius = new CornerRadius(7 * k), Background = colour, Margin = new Thickness(0, 2, 14 * k, 0), VerticalAlignment = VerticalAlignment.Center });
+            line.Children.Add(new TextBlock { Text = g.Key, FontSize = 25 * k, Foreground = Palette.Hex("#C9CED6") });
             lines.Children.Add(line);
         }
-        card.Measure(new Size(1200, 630)); card.Arrange(new Rect(0, 0, 1200, 630)); card.UpdateLayout();
-        var bmp = new RenderTargetBitmap(1200, 630, 96, 96, PixelFormats.Pbgra32);
+        card.Measure(new Size(width, height)); card.Arrange(new Rect(0, 0, width, height)); card.UpdateLayout();
+        var bmp = new RenderTargetBitmap(width, height, 96, 96, PixelFormats.Pbgra32);
         bmp.Render(card); bmp.Freeze();
         return bmp;
     }
@@ -1623,18 +1625,54 @@ static class Bill
     </StackPanel>
   </Border>
 </Grid>";
+
+    const string Tall = @"
+<Grid xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'
+      Width='1080' Height='1920' TextElement.FontFamily='Segoe UI Variable Display, Segoe UI'>
+  <Grid.Background>
+    <LinearGradientBrush StartPoint='0,0' EndPoint='0.6,1'><GradientStop Color='#0B0C10' Offset='0'/><GradientStop Color='#1E130B' Offset='1'/></LinearGradientBrush>
+  </Grid.Background>
+  <Ellipse Width='1300' Height='1300' HorizontalAlignment='Center' VerticalAlignment='Top' Margin='-110,-260,-110,0'>
+    <Ellipse.Fill><RadialGradientBrush><GradientStop Color='#70FF6A1A' Offset='0'/><GradientStop Color='#00FF6A1A' Offset='1'/></RadialGradientBrush></Ellipse.Fill>
+  </Ellipse>
+  <StackPanel Margin='90,110,90,0'>
+    <Viewbox Width='520' Height='520' HorizontalAlignment='Center'>" + Mascot.Xaml + @"</Viewbox>
+    <TextBlock Text='My AI tools ate' FontSize='58' Foreground='#A2A9B5' HorizontalAlignment='Center' Margin='0,30,0,0'/>
+    <Viewbox Height='210' HorizontalAlignment='Center' Margin='0,-6,0,-6'>
+      <TextBlock x:Name='Big' FontSize='190' FontWeight='Bold'>
+        <TextBlock.Foreground>
+          <LinearGradientBrush StartPoint='0,0' EndPoint='1,0'><GradientStop Color='#FF6A1A' Offset='0'/><GradientStop Color='#FFC233' Offset='1'/></LinearGradientBrush>
+        </TextBlock.Foreground>
+      </TextBlock>
+    </Viewbox>
+    <TextBlock Text='of my disk.' FontSize='58' Foreground='#EDEEF0' HorizontalAlignment='Center'/>
+    <Grid x:Name='Bar' Height='22' Margin='0,60,0,30'/>
+    <StackPanel x:Name='Lines'/>
+  </StackPanel>
+  <Border VerticalAlignment='Bottom' Margin='90,0,90,110' Background='#1B1E26' BorderBrush='#2C303B' BorderThickness='2' CornerRadius='40' Padding='40,34'>
+    <DockPanel>
+      <Border DockPanel.Dock='Right' Background='White' CornerRadius='20' Padding='10'><Image x:Name='Qr' Width='210' Height='210' RenderOptions.BitmapScalingMode='NearestNeighbor'/></Border>
+      <StackPanel VerticalAlignment='Center'>
+        <TextBlock Text='How much did' FontSize='50' FontWeight='SemiBold' Foreground='#EDEEF0'/>
+        <TextBlock Text='yours eat?' FontSize='50' FontWeight='SemiBold' Foreground='#EDEEF0'/>
+        <TextBlock Text='Scan to find out. Free.' FontSize='32' Foreground='#FFB58A' Margin='0,10,0,0'/>
+        <TextBlock x:Name='Url' FontSize='23' Foreground='#7C8492' Margin='0,10,0,0'/>
+      </StackPanel>
+    </DockPanel>
+  </Border>
+</Grid>";
 }
 
 static class Program
 {
-    public const string Version = "0.1.1";
+    public const string Version = "0.1.2";
     [STAThread]
     static int Main(string[] args)
     {
         L.Load();
         if (args.Length > 0 && args[0] == "--selftest") return SelfTest();
         // Scan only (nothing is deleted) and write the shareable bill image.
-        if (args.Length > 1 && args[0] == "--bill") { Bill.Save(Bill.Render(Core.Scan(DateTime.MaxValue).Where(r => Core.IsAi(r.Target.App)).ToList()), args[1]); return 0; }
+        if (args.Length > 1 && (args[0] == "--bill" || args[0] == "--bill-tall")) { Bill.Save(Bill.Render(Core.Scan(DateTime.MaxValue).Where(r => Core.IsAi(r.Target.App)).ToList(), args[0] == "--bill-tall"), args[1]); return 0; }
         new Application().Run(new Ui().Build());
         return 0;
     }
