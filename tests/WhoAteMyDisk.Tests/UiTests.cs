@@ -233,6 +233,28 @@ public class UiTests
     }
 
     [TestMethod]
+    public void The_wheel_glides_the_list_a_little_under_one_row_per_notch()
+    {
+        Fresh();
+        double height = On(() => W.Height);
+        try
+        {
+            Do(() => W.Height = 700);
+            var list = On(() => E<ScrollViewer>("Scroll"));
+            Sandbox.WaitFor(() => On(() => list.ScrollableHeight > 130), "a list long enough to scroll");
+            Action<int> wheel = delta => Do(() => list.RaiseEvent(new MouseWheelEventArgs(Mouse.PrimaryDevice, 0, delta) { RoutedEvent = UIElement.PreviewMouseWheelEvent }));
+            wheel(-120);
+            Sandbox.WaitFor(() => On(() => list.VerticalOffset) > 5, "the glide to start");
+            Assert.IsTrue(On(() => list.VerticalOffset) < 60, "it glides, it does not jump");
+            wheel(-120); // a second notch while still moving adds to the first
+            Sandbox.WaitFor(() => Math.Abs(On(() => list.VerticalOffset) - 120) < 0.5, "two notches = 120 px");
+            wheel(120 * 50);
+            Sandbox.WaitFor(() => On(() => list.VerticalOffset) == 0, "back to the top, never past it");
+        }
+        finally { Do(() => W.Height = height); }
+    }
+
+    [TestMethod]
     public void Share_saves_a_tall_and_a_wide_picture_and_reports_when_it_cannot()
     {
         // Share copies the bill; put back whatever the person had on the clipboard.

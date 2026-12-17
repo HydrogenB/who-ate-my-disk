@@ -668,6 +668,20 @@ class Ui
         safeList.AddHandler(Button.ClickEvent, new RoutedEventHandler(OnRowButton));
         reviewList.AddHandler(Button.ClickEvent, new RoutedEventHandler(OnRowButton));
 
+        // The wheel moves the list a little under one row per notch, as a short glide instead of a jump.
+        var scroll = Get<ScrollViewer>("Scroll"); double to = 0; var glide = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(15) };
+        glide.Tick += delegate
+        {
+            double d = Math.Min(to, scroll.ScrollableHeight) - scroll.VerticalOffset;
+            if (Math.Abs(d) < 1) glide.Stop();
+            scroll.ScrollToVerticalOffset(scroll.VerticalOffset + (glide.IsEnabled ? d * 0.3 : d));
+        };
+        scroll.PreviewMouseWheel += (s, e) =>
+        {
+            if (!glide.IsEnabled) to = scroll.VerticalOffset;
+            to = Math.Max(0, Math.Min(scroll.ScrollableHeight, to - e.Delta * 0.5));
+            glide.Start(); e.Handled = true;
+        };
         Get<Button>("StatJunk").Click += delegate { safeCard.BringIntoView(); if (safeList.Visibility != Visibility.Visible) safeDetails.RaiseEvent(new RoutedEventArgs(Button.ClickEvent)); };
         Get<Button>("StatYours").Click += delegate { reviewHead.BringIntoView(); };
 
@@ -1398,6 +1412,33 @@ class Ui
           <Border Background='#15181E' CornerRadius='4,16,16,16' Padding='16,10' HorizontalAlignment='Left' MinHeight='42'>
             <TextBlock x:Name='Speech' Text='[[say.hello]]' FontSize='14.5' Foreground='#C9CED6' TextWrapping='Wrap' LineHeight='22'/>
           </Border>
+          <!-- Ask box: right under what the assistant says. Only there when an AI tool is installed. -->
+          <Border x:Name='Composer' Visibility='Collapsed' CornerRadius='16' Background='#111318' BorderBrush='#262A33' BorderThickness='1' Padding='14,1,3,1' Margin='0,8,0,0' MaxWidth='560' HorizontalAlignment='Left' Width='560'>
+            <DockPanel>
+              <Button x:Name='Send' DockPanel.Dock='Right' Style='{StaticResource Ghost}' FontFamily='{StaticResource Icons}' Content='&#xE724;' Padding='10,8' Foreground='#FF6A1A' AutomationProperties.Name='Send'/>
+              <!-- who answers: one quiet picker, like the model picker of a chat app -->
+              <Button x:Name='AgentBtn' DockPanel.Dock='Right' Style='{StaticResource Ghost}' Margin='6,0,6,0' ToolTip='[[ask.by]]' AutomationProperties.Name='[[ask.by]]'>
+                <StackPanel Orientation='Horizontal'>
+                  <TextBlock Text='&#xE99A;' FontFamily='{StaticResource Icons}' Foreground='#FF6A1A' Margin='0,2,8,0'/>
+                  <TextBlock x:Name='AgentText'/>
+                  <TextBlock x:Name='AgentMore' Text='&#xE70D;' FontFamily='{StaticResource Icons}' FontSize='10' Margin='8,4,0,0'/>
+                </StackPanel>
+              </Button>
+              <Popup x:Name='AgentPop' PlacementTarget='{Binding ElementName=AgentBtn}' Placement='Bottom' VerticalOffset='6' StaysOpen='False' AllowsTransparency='True'>
+                <Border Background='#1B1E26' BorderBrush='#2C303B' BorderThickness='1' CornerRadius='16' Padding='6' MinWidth='220'>
+                  <StackPanel>
+                    <TextBlock Text='[[ask.by]]' Foreground='#7C8492' FontSize='12' Margin='12,8,12,6'/>
+                    <StackPanel x:Name='Agents'/>
+                  </StackPanel>
+                </Border>
+              </Popup>
+              <Grid VerticalAlignment='Center'>
+                <TextBlock x:Name='AskHint' Text='[[ask.hint]]' Foreground='#7C8492' IsHitTestVisible='False' VerticalAlignment='Center' Margin='2,0,0,0' TextTrimming='CharacterEllipsis'/>
+                <TextBox x:Name='AskBox' Background='Transparent' BorderThickness='0' Foreground='#EDEEF0' CaretBrush='#EDEEF0' FontSize='13.5' VerticalAlignment='Center'
+                         AutomationProperties.Name='[[ask.hint]]'/>
+              </Grid>
+            </DockPanel>
+          </Border>
           <StackPanel Orientation='Horizontal' Margin='0,10,0,0'>
             <TextBlock x:Name='Total' Text='...' FontSize='68' FontWeight='Bold' FontFamily='{StaticResource Display}'>
               <TextBlock.Foreground>
@@ -1462,7 +1503,7 @@ class Ui
         </Popup>
       </Grid>
 
-      <ScrollViewer Grid.Row='3' Margin='0,10,6,0' VerticalScrollBarVisibility='Auto' HorizontalScrollBarVisibility='Disabled' Focusable='False'>
+      <ScrollViewer x:Name='Scroll' Grid.Row='3' Margin='0,10,6,0' VerticalScrollBarVisibility='Auto' HorizontalScrollBarVisibility='Disabled' Focusable='False'>
         <StackPanel MaxWidth='900' Margin='40,0,34,200'>
           <Border x:Name='SafeCard' CornerRadius='18' Padding='20,16' Margin='0,0,0,8' Background='#111D18' BorderBrush='#1F3A2E' BorderThickness='1'>
             <StackPanel>
@@ -1492,40 +1533,13 @@ class Ui
         </StackPanel>
       </ScrollViewer>
 
-      <!-- Floating dock: what will be freed, and the one button that deletes -->
+      <!-- Floating dock: what will be freed, and the one button that deletes. Nothing else lives here. -->
       <Grid Grid.Row='3' VerticalAlignment='Bottom' HorizontalAlignment='Center' Width='800' Margin='0,0,0,20'>
         <Border CornerRadius='26' Background='#1B1E26'>
           <Border.Effect><DropShadowEffect BlurRadius='44' ShadowDepth='10' Direction='270' Opacity='0.65' Color='#000000'/></Border.Effect>
         </Border>
         <Border CornerRadius='26' Background='#1B1E26' BorderBrush='#2C303B' BorderThickness='1' Padding='24,14,14,14'>
           <StackPanel>
-          <!-- Ask box: where chat boxes always are. Only there when an AI tool is installed. -->
-          <Border x:Name='Composer' Visibility='Collapsed' CornerRadius='18' Background='#111318' BorderBrush='#3A3F4B' BorderThickness='1' Padding='16,4,5,4' Margin='-10,0,0,12'>
-            <DockPanel>
-              <Button x:Name='Send' DockPanel.Dock='Right' Style='{StaticResource Primary}' FontFamily='{StaticResource Icons}' Content='&#xE724;' Padding='12,9' AutomationProperties.Name='Send'/>
-              <!-- who answers: one quiet picker, like the model picker of a chat app -->
-              <Button x:Name='AgentBtn' DockPanel.Dock='Right' Style='{StaticResource Ghost}' Margin='6,0,6,0' ToolTip='[[ask.by]]' AutomationProperties.Name='[[ask.by]]'>
-                <StackPanel Orientation='Horizontal'>
-                  <TextBlock Text='&#xE99A;' FontFamily='{StaticResource Icons}' Foreground='#FF6A1A' Margin='0,2,8,0'/>
-                  <TextBlock x:Name='AgentText'/>
-                  <TextBlock x:Name='AgentMore' Text='&#xE70D;' FontFamily='{StaticResource Icons}' FontSize='10' Margin='8,4,0,0'/>
-                </StackPanel>
-              </Button>
-              <Popup x:Name='AgentPop' PlacementTarget='{Binding ElementName=AgentBtn}' Placement='Top' VerticalOffset='-8' StaysOpen='False' AllowsTransparency='True'>
-                <Border Background='#1B1E26' BorderBrush='#2C303B' BorderThickness='1' CornerRadius='16' Padding='6' MinWidth='220'>
-                  <StackPanel>
-                    <TextBlock Text='[[ask.by]]' Foreground='#7C8492' FontSize='12' Margin='12,8,12,6'/>
-                    <StackPanel x:Name='Agents'/>
-                  </StackPanel>
-                </Border>
-              </Popup>
-              <Grid VerticalAlignment='Center'>
-                <TextBlock x:Name='AskHint' Text='[[ask.hint]]' Foreground='#7C8492' IsHitTestVisible='False' VerticalAlignment='Center' Margin='2,0,0,0' TextTrimming='CharacterEllipsis'/>
-                <TextBox x:Name='AskBox' Background='Transparent' BorderThickness='0' Foreground='#EDEEF0' CaretBrush='#EDEEF0' FontSize='14' VerticalAlignment='Center'
-                         AutomationProperties.Name='[[ask.hint]]'/>
-              </Grid>
-            </DockPanel>
-          </Border>
           <DockPanel LastChildFill='False'>
             <StackPanel DockPanel.Dock='Left' VerticalAlignment='Center'>
               <TextBlock x:Name='PlanText' FontSize='16' FontWeight='SemiBold'/>
