@@ -30,6 +30,8 @@ say.history.none=I have not cleaned anything yet, so there is no history.
 say.share.ok=Your bill is copied, phone-sized. Paste it anywhere. A tall and a wide picture are in your Pictures folder.
 say.share.none=Nothing to share. Your disk is clean.
 say.share.fail=I could not save the picture: {0}
+say.oops=Something went wrong: {0} Press the round arrow to look again.
+say.open.fail=I could not open that: {0}
 say.ask.wait=Let me ask {0}...
 say.ask.fail=I could not get an answer from {0}: {1}
 

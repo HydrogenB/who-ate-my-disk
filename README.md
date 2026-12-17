@@ -91,7 +91,7 @@ What the helper can and cannot do:
 
 ### In your language
 
-![The app in Thai](assets/screens/thai.png)
+![The app in Thai](assets/screens/th/main.png)
 
 The globe button switches language without looking at the disk again. To add one, copy [`lang/en.txt`](lang/en.txt) to `lang/<code>.txt`, translate the text after each `=`, and put the file in a `lang` folder next to the exe (or add it to `build.cmd`). Pull requests with new languages are welcome.
 

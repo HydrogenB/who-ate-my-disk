@@ -250,7 +250,8 @@ public static class Core
         {
             foreach (FileInfo f in files)
             {
-                try { File.SetAttributes(f.FullName, FileAttributes.Normal); File.Delete(f.FullName); }
+                try { File.SetAttributes(f.FullName, FileAttributes.Normal); } catch (Exception) { } // some file systems (WSL) refuse; still try to delete
+                try { File.Delete(f.FullName); }
                 catch (Exception) { } // in use or access denied: counted below
             }
         }
@@ -552,7 +553,7 @@ class Ui
     public Window Build()
     {
         // [[key]] in the markup is replaced by the text of the current language.
-        w = (Window)XamlReader.Parse(Regex.Replace(Xaml.Replace("Leelawadee UI", Fonts.Thai() + "Leelawadee UI"), @"\[\[([\w.]+)\]\]", m => SecurityElement.Escape(L.T(m.Groups[1].Value))));
+        w = (Window)XamlReader.Parse(Regex.Replace(Xaml.Replace("Leelawadee UI", Fonts.Thai() + "Leelawadee UI"), @"\[\[([\w.]+)\]\]", m => { string t = SecurityElement.Escape(L.T(m.Groups[1].Value)); return t.StartsWith("{") ? "{}" + t : t; }));
         w.Icon = Bill.Icon();
         main = Get<FrameworkElement>("Main"); overlay = Get<FrameworkElement>("Overlay"); busy = Get<ProgressBar>("Busy"); mascotBox = Get<FrameworkElement>("MascotBox");
         safeCard = Get<FrameworkElement>("SafeCard"); composer = Get<FrameworkElement>("Composer"); askHint = Get<FrameworkElement>("AskHint");
@@ -568,6 +569,12 @@ class Ui
         w.SourceInitialized += delegate { int on = 1; DwmSetWindowAttribute(new WindowInteropHelper(w).Handle, 20, ref on, 4); }; // dark title bar
         w.Loaded += async delegate { ((Storyboard)w.FindResource("M_wobble")).Begin(w, true); CheckUpdate(); await Scan(last != null); };
         w.Closed += delegate { typer.Stop(); };
+        w.Dispatcher.UnhandledException += (s, e) =>
+        {
+            e.Handled = true; // an error nobody planned for: unlock the window and say what happened instead of closing
+            try { SetBusy(false); overlay.Visibility = Visibility.Collapsed; status.Text = L.T("plan.hint"); SetMood("error"); Say(L.F("say.oops", e.Exception.Message)); }
+            catch (Exception) { }
+        };
         w.MouseMove += (s, e) => Gaze(e.GetPosition(mascotBox));
         typer.Tick += delegate { shown = Math.Min(line.Length, shown + 3); speech.Text = line.Substring(0, shown); if (shown == line.Length) typer.Stop(); };
         // One-shot moves settle back into idle. The startled face is only a moment; the whole SSD after a clean stays.
@@ -580,10 +587,10 @@ class Ui
         Get<Button>("Rescan").Click += async delegate { await Scan(); };
         cleanBtn.Click += async delegate { await Clean(); };
         Get<Button>("Share").Click += delegate { Share(); };
-        Get<Button>("History").Click += delegate { if (File.Exists(LogPath)) Process.Start(LogPath); else Say(L.T("say.history.none")); };
+        Get<Button>("History").Click += delegate { if (File.Exists(LogPath)) Open(LogPath); else Say(L.T("say.history.none")); };
         dlgOk.Click += delegate { if (dlg != null) dlg.TrySetResult(true); };
         dlgCancel.Click += delegate { if (dlg != null) dlg.TrySetResult(false); };
-        RoutedEventHandler star = delegate { Process.Start("https://" + Bill.RepoUrl); };
+        RoutedEventHandler star = delegate { Open("https://" + Bill.RepoUrl); };
         Get<Button>("Star").Click += star; Get<Button>("DlgStar").Click += star;
 
         Button lang = Get<Button>("Lang"); Get<TextBlock>("LangText").Text = L.NameOf(L.Lang);
@@ -661,7 +668,7 @@ class Ui
             string tag = (new JavaScriptSerializer().Deserialize<Dictionary<string, object>>(json)["tag_name"] as string ?? "").TrimStart('v');
             if (new Version(tag) <= new Version(Program.Version)) return;
             Button b = Get<Button>("Update"); b.Content = L.F("top.update", tag); b.Visibility = Visibility.Visible;
-            b.Click += delegate { Process.Start("https://" + Bill.RepoUrl + "/releases/latest"); };
+            b.Click += delegate { Open("https://" + Bill.RepoUrl + "/releases/latest"); };
         }
         catch (Exception) { } // offline, no release yet, or rate limited: simply no notice
     }
@@ -705,12 +712,19 @@ class Ui
         eyes.X = x; eyes.Y = y; glint.X = x * 0.45; glint.Y = y * 0.45;
     }
 
+    // Opens a folder, file or link. A folder that is gone or a missing default app is reported, not fatal.
+    void Open(string what)
+    {
+        try { Process.Start(what); }
+        catch (Exception ex) { SetMood("error"); Say(L.F("say.open.fail", ex.Message)); }
+    }
+
     void Say(string text) { line = text; shown = 0; typer.Start(); }
 
     void OnRowButton(object s, RoutedEventArgs e)
     {
         Button b = e.OriginalSource as Button; RowVM row = b == null ? null : b.Tag as RowVM; if (row == null) return;
-        if (b.Uid == "open") Process.Start(row.Row.Roots[0]);
+        if (b.Uid == "open") Open(row.Row.Roots[0]);
         else { var _ = AskAgent(L.F("ask.item", row.Name, row.App)); }
     }
 
@@ -723,7 +737,10 @@ class Ui
         allRows = new List<RowVM>(); rows = allRows; safeList.ItemsSource = null; reviewList.ItemsSource = null; // nothing half-drawn while looking
         safeCard.Visibility = reviewHead.Visibility = Get<UIElement>("Stats").Visibility = Visibility.Collapsed; Breakdown(); planText.Text = total.Text = "";
         DateTime cutoff = days == 0 ? DateTime.MaxValue : DateTime.Now.AddDays(-days);
-        List<Row> found = reuse ? last : await Task.Run(() => Core.Scan(cutoff)); last = found;
+        List<Row> found;
+        try { found = reuse ? last : await Task.Run(() => Core.Scan(cutoff)); }
+        catch (Exception ex) { SetBusy(false); status.Text = L.T("plan.hint"); SetMood("error"); Say(L.F("say.oops", ex.Message)); return; }
+        last = found;
         int id = 0;
         allRows = found.OrderByDescending(r => r.Size).Select(r => new RowVM(r, ++id, agents.Count > 0)).ToList();
         foreach (RowVM vm in allRows) vm.PropertyChanged += delegate { OnPick(); };
@@ -864,13 +881,20 @@ class Ui
         List<RowVM> pick = rows.Where(r => r.IsChecked).ToList(); if (pick.Count == 0) return;
         bool rb = recycle.IsChecked == true;
         int mine = pick.Count(r => r.IsYours);
+        DateTime limit = days == 0 ? DateTime.MaxValue : DateTime.Now.AddDays(-days);
         bool ok = await Ask(L.F(rb ? "clean.title.bin" : "clean.title.del", Core.Human(pick.Sum(r => r.Row.Size))),
             (mine > 0 ? L.F("clean.body.mine", mine) : L.T("clean.body.junk")) + " " + L.T(rb ? "clean.body.bin" : "clean.body.del") + " " + (rb && pick.Any(r => r.Row.Target.Where != "") ? L.T("clean.body.wsl") + " " : "") + L.T("clean.body.close"),
             pick.OrderByDescending(r => r.IsYours).Select(r => (r.IsYours ? "\u26A0  " : "") + Line(r, r.SizeText) + (r.IsYours ? "   \u00B7 " + r.RiskText : "")), L.T(rb ? "clean.ok.bin" : "clean.ok.del"), "Danger", true);
         if (!ok) return;
 
         SetBusy(true); status.Text = L.T("status.cleaning"); SetMood("cleaning"); Say(L.T("say.munch"));
-        var done = await Task.Run(() => pick.Select(r => new { r, res = Core.Clean(r.Row, rb) }).ToList());
+        if (days > 0) foreach (RowVM r in pick) r.Row.Files.RemoveAll(f => { try { f.Refresh(); return f.Exists && f.LastWriteTime >= limit; } catch (Exception) { return true; } });
+        // One item failing (a folder that vanished, a drive that went away) must not stop the others.
+        var done = await Task.Run(() => pick.Select(r =>
+        {
+            try { return new { r, res = Core.Clean(r.Row, rb) }; }
+            catch (Exception) { return new { r, res = new long[] { 0, r.Row.Files.Count } }; }
+        }).ToList());
         long freed = done.Sum(d => d.res[0]), failed = done.Sum(d => d.res[1]);
         string title = L.F(rb ? "done.title.bin" : "done.title.del", Core.Human(freed));
         List<string> lines = done.Select(d => Line(d.r, Core.Human(d.res[0])) + (d.res[1] > 0 ? "   " + L.F("done.skipped", d.res[1].ToString("N0")) : "")).ToList();
@@ -948,6 +972,7 @@ class Ui
                 foreach (RadioButton rb in intents.Children.OfType<RadioButton>()) rb.IsChecked = false;
                 Summary();
             }
+            if (reply.Length > 900) reply = reply.Substring(0, 900) + "...";
             askBox.Text = ""; SetMood("idle"); Say(reply);
         }
         catch (Exception ex) { SetMood("error"); Say(L.F("say.ask.fail", a.Label, ex.Message)); }
@@ -1689,7 +1714,7 @@ static class Bill
 
 static class Program
 {
-    public const string Version = "0.1.3";
+    public const string Version = "0.1.0";
     [STAThread]
     static int Main(string[] args)
     {
