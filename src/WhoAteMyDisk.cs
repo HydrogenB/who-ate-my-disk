@@ -579,7 +579,7 @@ class Ui
     // Kept across a language switch, which rebuilds the window.
     static int days; static readonly HashSet<string> hidden = new HashSet<string>(); static List<Row> last;
 
-    Window w; FrameworkElement main, overlay, safeCard, composer, askHint, mascotBox; ProgressBar busy; Panel intents, legend, ageList, toolList, agentBar; Grid bar; CheckBox recycle;
+    BitmapSource slip; Window w; FrameworkElement main, overlay, safeCard, composer, askHint, mascotBox; ProgressBar busy; Panel intents, legend, ageList, toolList, agentBar; Grid bar; CheckBox recycle;
     Popup agePop, toolPop; ItemsControl safeList, reviewList, dlgList; ToggleButton safeToggle; TextBox askBox;
     TextBlock total, speech, safeSub, reviewHead, planText, status, ageText, toolText, dlgTitle, dlgBody;
     Button cleanBtn, safeDetails, dlgOk, dlgCancel;
@@ -640,6 +640,8 @@ class Ui
         RoutedEventHandler star = delegate { Open("https://" + Bill.RepoUrl); };
         Get<Button>("Star").Click += star; Get<Button>("DlgStar").Click += star;
         Get<Button>("DlgBin").Click += delegate { Open("shell:RecycleBinFolder"); };
+        Get<Button>("DlgCopy").Click += (s, e) => Flash((Button)s, "slip.copy", "slip.copied", () => Clipboard.SetImage(slip));
+        Get<Button>("DlgSave").Click += (s, e) => Flash((Button)s, "slip.save", "slip.saved", () => Bill.Save(slip, Path.Combine(PicturesDir, "who-ate-my-disk-slip.png")));
 
         Button lang = Get<Button>("Lang"); Get<TextBlock>("LangText").Text = L.NameOf(L.Lang);
         lang.Visibility = L.Codes.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
@@ -739,7 +741,7 @@ class Ui
 
     // ---- mascot: face and colours are set here, movement comes from the M_<mood> storyboards in the markup ----
     const string Bitten = "M 122 86 L 292 86 C 278 124, 304 162, 342 152 C 340 184, 368 206, 398 198 L 398 398 C 398 426, 376 448, 348 448 L 122 448 C 94 448, 72 426, 72 398 L 72 136 C 72 108, 94 86, 122 86 Z";
-    const string Whole = "M 122 86 L 348 86 C 376 86, 398 108, 398 136 L 398 398 C 398 426, 376 448, 348 448 L 122 448 C 94 448, 72 426, 72 398 L 72 136 C 72 108, 94 86, 122 86 Z";
+    internal const string Whole = "M 122 86 L 348 86 C 376 86, 398 108, 398 136 L 398 398 C 398 426, 376 448, 348 448 L 122 448 C 94 448, 72 426, 72 398 L 72 136 C 72 108, 94 86, 122 86 Z";
     static readonly string[] Eyes = { "MEyesOpen", "MEyesSquint", "MEyesWide", "MEyesHappy", "MEyesErr" };
     static readonly string[] Mouths = { "MouthIdle", "MouthFlat", "MouthO", "MouthSmile", "MouthWobble" };
 
@@ -990,7 +992,8 @@ class Ui
         // The summary comes first; the disk is read again only after it is closed.
         SetBusy(false); status.Text = ""; SetMood("done"); Say(L.F("say.burp", title));
         await Ask(title, (failed > 0 ? L.F("done.body.failed", failed.ToString("N0")) : L.T("done.body.ok")) + " " + L.T("done.body.history"),
-            lines, L.T("dlg.done"), "Primary", false, rb ? "bin!" : "del!", Core.Human(freed));
+            lines, L.T("dlg.done"), "Primary", false, rb ? "bin!" : "del!",
+            Bill.Slip(done.GroupBy(d => d.r.App).Select(g => new KeyValuePair<string, long>(g.Key, g.Sum(d => d.res[0])))));
         await Scan();
     }
 
@@ -1062,19 +1065,27 @@ class Ui
     }
 
     // In-window dialog. With Cancel shown it gets the focus, so Enter never deletes by accident.
-    // kind: "bin?" / "del?" ask before a clean, "bin!" / "del!" sum it up afterwards (big = the amount), null is a plain question.
-    async Task<bool> Ask(string title, string body, IEnumerable<string[]> items, string okText, string okStyle, bool cancel, string kind = null, string big = null)
+    // A button that says it worked ("Copied") for a moment, then goes back to its label.
+    void Flash(Button b, string label, string ok, Action a)
     {
-        bool hero = kind != null, after = big != null;
-        Get<UIElement>("DlgHero").Visibility = hero ? Visibility.Visible : Visibility.Collapsed;
-        Get<UIElement>("DlgStar").Visibility = Get<UIElement>("DlgBig").Visibility = after ? Visibility.Visible : Visibility.Collapsed;
+        try { a(); b.Content = L.T(ok); } catch (Exception) { b.Content = L.T("slip.failed"); }
+        var back = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1.8) };
+        back.Tick += delegate { back.Stop(); b.Content = L.T(label); }; back.Start();
+    }
+
+    // kind: "bin?" / "del?" ask before a clean, "bin!" / "del!" sum it up afterwards (pic = the slip to share), null is a plain question.
+    async Task<bool> Ask(string title, string body, IEnumerable<string[]> items, string okText, string okStyle, bool cancel, string kind = null, BitmapSource pic = null)
+    {
+        bool hero = kind != null, after = pic != null;
+        Get<UIElement>("DlgHero").Visibility = hero && !after ? Visibility.Visible : Visibility.Collapsed;
+        Get<UIElement>("DlgStar").Visibility = Get<UIElement>("DlgSlipBox").Visibility = after ? Visibility.Visible : Visibility.Collapsed;
         Get<UIElement>("DlgBinRow").Visibility = kind == "bin!" ? Visibility.Visible : Visibility.Collapsed;
         dlgTitle.Visibility = after ? Visibility.Collapsed : Visibility.Visible; // still set: the history and the tests read it
         dlgTitle.TextAlignment = hero ? TextAlignment.Center : TextAlignment.Left;
-        string tint = after ? "#3DDC97" : kind == "del?" ? "#FF5A52" : "#FFC233";
-        var icon = Get<TextBlock>("DlgIcon"); icon.Text = after ? "\uE73E" : kind == "del?" ? "\uE7BA" : "\uE74D"; icon.Foreground = Palette.Hex(tint);
+        string tint = kind == "del?" ? "#FF5A52" : "#FFC233";
+        var icon = Get<TextBlock>("DlgIcon"); icon.Text = kind == "del?" ? "\uE7BA" : "\uE74D"; icon.Foreground = Palette.Hex(tint);
         Get<Border>("DlgIconBox").Background = Palette.Hex("#33" + tint.Substring(1));
-        Get<TextBlock>("DlgBig").Text = big;
+        slip = pic; Get<ImageBrush>("DlgSlip").ImageSource = pic; Get<ScrollViewer>("DlgScroll").MaxHeight = after ? 100 : 230;
         Get<TextBlock>("DlgWhat").Text = hero ? L.T((after ? "done.what." : "clean.body.") + kind.Substring(0, 3)) : "";
         dlgTitle.Text = title; dlgBody.Text = body; dlgList.ItemsSource = items.ToList(); dlgOk.Content = okText;
         dlgCancel.Visibility = cancel ? Visibility.Visible : Visibility.Collapsed;
@@ -1576,11 +1587,16 @@ class Ui
             <Border x:Name='DlgIconBox' Width='44' Height='44' CornerRadius='22' HorizontalAlignment='Center'>
               <TextBlock x:Name='DlgIcon' FontFamily='{StaticResource Icons}' FontSize='19' HorizontalAlignment='Center' VerticalAlignment='Center'/>
             </Border>
-            <TextBlock x:Name='DlgBig' FontSize='54' FontWeight='Bold' FontFamily='{StaticResource Display}' HorizontalAlignment='Center' Margin='0,4,0,-8'>
-              <TextBlock.Foreground>
-                <LinearGradientBrush StartPoint='0,0' EndPoint='1,0'><GradientStop Color='#FF6A1A' Offset='0'/><GradientStop Color='#FFC233' Offset='1'/></LinearGradientBrush>
-              </TextBlock.Foreground>
-            </TextBlock>
+          </StackPanel>
+          <!-- after a clean: the slip, ready to post -->
+          <StackPanel x:Name='DlgSlipBox' Visibility='Collapsed'>
+            <Border Width='240' Height='300' CornerRadius='14' BorderBrush='#2C303B' BorderThickness='1' HorizontalAlignment='Center'>
+              <Border.Background><ImageBrush x:Name='DlgSlip' Stretch='UniformToFill'/></Border.Background>
+            </Border>
+            <StackPanel Orientation='Horizontal' HorizontalAlignment='Center' Margin='0,12,0,6'>
+              <Button x:Name='DlgCopy' Style='{StaticResource Btn}' Content='[[slip.copy]]' MinWidth='150'/>
+              <Button x:Name='DlgSave' Style='{StaticResource Btn}' Content='[[slip.save]]' MinWidth='150' Margin='10,0,0,0'/>
+            </StackPanel>
           </StackPanel>
           <TextBlock x:Name='DlgTitle' FontSize='22' FontWeight='SemiBold' TextWrapping='Wrap' FontFamily='{StaticResource Display}'/>
           <TextBlock x:Name='DlgWhat' FontSize='14.5' Foreground='#C9CED6' TextWrapping='Wrap' TextAlignment='Center' Margin='0,4,0,0'/>
@@ -1594,7 +1610,7 @@ class Ui
           </Border>
           <TextBlock x:Name='DlgBody' Foreground='{StaticResource Dim}' TextWrapping='Wrap' Margin='0,12,0,12' LineHeight='21'/>
           <Border Background='#111318' CornerRadius='12' Padding='16,8'>
-            <ScrollViewer MaxHeight='230' VerticalScrollBarVisibility='Auto'>
+            <ScrollViewer x:Name='DlgScroll' MaxHeight='230' VerticalScrollBarVisibility='Auto'>
               <ItemsControl x:Name='DlgList'>
                 <ItemsControl.ItemTemplate><DataTemplate>
                   <DockPanel Margin='0,5'>
@@ -1732,18 +1748,32 @@ static class Bill
     // tall: 1080x1920 for phones and stories; otherwise 1200x630 for link previews.
     public static BitmapSource Render(List<Row> rows, bool tall = false)
     {
-        var card = (FrameworkElement)XamlReader.Parse(tall ? Tall : Xaml);
-        int width = tall ? 1080 : 1200, height = tall ? 1920 : 630; double k = tall ? 1.7 : 1;
+        return Draw(tall ? Tall : Xaml, tall ? 1080 : 1200, tall ? 1920 : 630, tall ? 1.7 : 1, 5, false,
+            rows.GroupBy(r => r.Target.App).Select(g => new KeyValuePair<string, long>(g.Key, g.Sum(r => r.Size))));
+    }
+
+    // The slip after a clean: what was taken back, per app. 1080x1350, the size feeds show whole.
+    public static BitmapSource Slip(IEnumerable<KeyValuePair<string, long>> apps) { return Draw(SlipXaml, 1080, 1350, 1.5, 4, true, apps); }
+
+    static BitmapSource Draw(string xaml, int width, int height, double k, int most, bool happy, IEnumerable<KeyValuePair<string, long>> apps)
+    {
+        var card = (FrameworkElement)XamlReader.Parse(xaml);
+        Action<string, bool> show = (name, on) => ((UIElement)card.FindName(name)).Visibility = on ? Visibility.Visible : Visibility.Collapsed;
         ((Image)card.FindName("Qr")).Source = Png("qr.png");
-        ((TextBlock)card.FindName("Big")).Text = Core.Human(rows.Sum(r => r.Size));
+        ((TextBlock)card.FindName("Big")).Text = Core.Human(apps.Sum(a => a.Value));
         ((TextBlock)card.FindName("Url")).Text = RepoUrl;
-        // startled face
-        ((UIElement)card.FindName("MEyesOpen")).Visibility = Visibility.Collapsed; ((UIElement)card.FindName("MEyesWide")).Visibility = Visibility.Visible;
-        ((UIElement)card.FindName("MouthIdle")).Visibility = Visibility.Collapsed; ((UIElement)card.FindName("MouthO")).Visibility = Visibility.Visible;
-        var bar = (Grid)card.FindName("Bar"); var lines = (Panel)card.FindName("Lines");
-        foreach (var g in rows.GroupBy(r => r.Target.App).OrderByDescending(x => x.Sum(r => r.Size)).Take(5))
+        // the bill is startled; the slip is happy and whole again, like the mascot after a clean
+        show("MEyesOpen", false); show("MouthIdle", false); show(happy ? "MEyesHappy" : "MEyesWide", true); show(happy ? "MouthSmile" : "MouthO", true);
+        show("MCrumbs", !happy);
+        if (happy)
         {
-            long size = g.Sum(r => r.Size); Brush colour = Palette.For(g.Key);
+            ((System.Windows.Shapes.Path)card.FindName("MBodyPath")).Data = Geometry.Parse(Ui.Whole);
+            for (int i = 1; i <= 6; i++) ((System.Windows.Shapes.Shape)card.FindName("P" + i)).Fill = Palette.Hex("#22C55E");
+        }
+        var bar = (Grid)card.FindName("Bar"); var lines = (Panel)card.FindName("Lines");
+        foreach (var g in apps.OrderByDescending(a => a.Value).Take(most))
+        {
+            long size = g.Value; Brush colour = Palette.For(g.Key);
             bar.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(Math.Max(size, 1), GridUnitType.Star), MinWidth = 14 });
             var seg = new Border { Background = colour, CornerRadius = new CornerRadius(7 * k), Margin = new Thickness(0, 0, 6, 0) };
             Grid.SetColumn(seg, bar.ColumnDefinitions.Count - 1); bar.Children.Add(seg);
@@ -1797,6 +1827,42 @@ static class Bill
       </StackPanel>
       <Border Background='White' CornerRadius='12' Padding='6'><Image x:Name='Qr' Width='112' Height='112' RenderOptions.BitmapScalingMode='NearestNeighbor'/></Border>
     </StackPanel>
+  </Border>
+</Grid>";
+
+    const string SlipXaml = @"
+<Grid xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'
+      Width='1080' Height='1350' TextElement.FontFamily='Segoe UI Variable Display, Segoe UI'>
+  <Grid.Background>
+    <LinearGradientBrush StartPoint='0,0' EndPoint='0.6,1'><GradientStop Color='#0B0C10' Offset='0'/><GradientStop Color='#10201A' Offset='1'/></LinearGradientBrush>
+  </Grid.Background>
+  <Ellipse Width='1100' Height='1100' HorizontalAlignment='Center' VerticalAlignment='Top' Margin='-10,-330,-10,0'>
+    <Ellipse.Fill><RadialGradientBrush><GradientStop Color='#5522C55E' Offset='0'/><GradientStop Color='#0022C55E' Offset='1'/></RadialGradientBrush></Ellipse.Fill>
+  </Ellipse>
+  <StackPanel Margin='90,50,90,0'>
+    <Viewbox Width='330' Height='330' HorizontalAlignment='Center'>" + Mascot.Xaml + @"</Viewbox>
+    <TextBlock Text='I took back' FontSize='50' Foreground='#A2A9B5' HorizontalAlignment='Center' Margin='0,6,0,0'/>
+    <Viewbox Height='178' HorizontalAlignment='Center' Margin='0,-6,0,-6'>
+      <TextBlock x:Name='Big' FontSize='170' FontWeight='Bold'>
+        <TextBlock.Foreground>
+          <LinearGradientBrush StartPoint='0,0' EndPoint='1,0'><GradientStop Color='#FF6A1A' Offset='0'/><GradientStop Color='#FFC233' Offset='1'/></LinearGradientBrush>
+        </TextBlock.Foreground>
+      </TextBlock>
+    </Viewbox>
+    <TextBlock Text='from my AI tools.' FontSize='50' Foreground='#EDEEF0' HorizontalAlignment='Center'/>
+    <Grid x:Name='Bar' Height='20' Margin='0,44,0,20'/>
+    <StackPanel x:Name='Lines'/>
+  </StackPanel>
+  <Border VerticalAlignment='Bottom' Margin='90,0,90,64' Background='#1B1E26' BorderBrush='#2C303B' BorderThickness='2' CornerRadius='36' Padding='34,26'>
+    <DockPanel>
+      <Border DockPanel.Dock='Right' Background='White' CornerRadius='18' Padding='9'><Image x:Name='Qr' Width='170' Height='170' RenderOptions.BitmapScalingMode='NearestNeighbor'/></Border>
+      <StackPanel VerticalAlignment='Center'>
+        <TextBlock Text='Who Ate My Disk?' FontSize='38' FontWeight='SemiBold' Foreground='#EDEEF0'/>
+        <TextBlock Text='Open source, free forever.' FontSize='27' Foreground='#C9CED6' Margin='0,10,0,0'/>
+        <TextBlock Text='Check your own disk.' FontSize='27' Foreground='#FFB58A' Margin='0,4,0,0'/>
+        <TextBlock x:Name='Url' FontSize='22' Foreground='#7C8492' Margin='0,12,0,0'/>
+      </StackPanel>
+    </DockPanel>
   </Border>
 </Grid>";
 

@@ -177,8 +177,21 @@ public class UiTests
         WaitDialog(L.F("done.title.bin", Human(junk)));
         Assert.AreEqual(Visibility.Visible, Vis("DlgStar"));
         Click("DlgStar"); Assert.AreEqual("https://" + Bill.RepoUrl, Sandbox.Launched.Last());
-        Assert.AreEqual(Human(junk), Text("DlgBig")); Assert.AreEqual(L.T("done.what.bin"), Text("DlgWhat"));
-        Assert.AreEqual(Visibility.Collapsed, Vis("DlgTitle"), "the amount is the headline");
+        Assert.AreEqual(L.T("done.what.bin"), Text("DlgWhat"));
+        Assert.AreEqual(Visibility.Collapsed, Vis("DlgTitle"), "the slip is the headline");
+        // the slip: copy and save say that they worked, then go back to their label
+        Func<string, string> label = n => On(() => (string)E<Button>(n).Content);
+        string slipFile = Path.Combine(Sandbox.Pictures, "who-ate-my-disk-slip.png");
+        KeepClipboard(() =>
+        {
+            Click("DlgCopy"); Assert.AreEqual(L.T("slip.copied"), label("DlgCopy"));
+            Assert.AreEqual("1080x1350", On(() => { var c = Clipboard.GetImage(); return c.PixelWidth + "x" + c.PixelHeight; }));
+        });
+        Click("DlgSave"); Assert.AreEqual(L.T("slip.saved"), label("DlgSave")); Assert.IsTrue(new FileInfo(slipFile).Length > 20000);
+        Sandbox.WaitFor(() => label("DlgCopy") == L.T("slip.copy") && label("DlgSave") == L.T("slip.save"), "the labels to come back");
+        string pics = Ui.PicturesDir;
+        try { Ui.PicturesDir = Path.Combine(Sandbox.Root, "no-such-folder"); Click("DlgSave"); Assert.AreEqual(L.T("slip.failed"), label("DlgSave")); }
+        finally { Ui.PicturesDir = pics; }
         Click("DlgBin"); Assert.AreEqual("shell:RecycleBinFolder", Sandbox.Launched.Last());
         WaitSayStart("say.burp");
         Assert.IsTrue(AllRows.Any(r => r.IsSafe), "the summary shows before the disk is read again");
@@ -262,11 +275,16 @@ public class UiTests
     [TestMethod]
     public void Share_saves_a_tall_and_a_wide_picture_and_reports_when_it_cannot()
     {
-        // Share copies the bill; put back whatever the person had on the clipboard.
+        KeepClipboard(ShareCases);
+    }
+
+    // Copying a picture is part of what is tested; put back whatever the person had on the clipboard.
+    static void KeepClipboard(Action test)
+    {
         DataObject keep = On(() => { var copy = new DataObject(); IDataObject old = Clipboard.GetDataObject();
             if (old != null) foreach (string f in old.GetFormats(false)) try { copy.SetData(f, old.GetData(f)); } catch (Exception) { }
             return copy; });
-        try { ShareCases(); }
+        try { test(); }
         finally { Do(() => { try { if (keep.GetFormats().Length == 0) Clipboard.Clear(); else Clipboard.SetDataObject(keep, true); } catch (Exception) { } }); }
     }
 
