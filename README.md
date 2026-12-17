@@ -15,7 +15,7 @@ A free disk cleaner for Windows that finds what Claude Code, Claude Desktop, Cod
 
 [**Download WhoAteMyDisk.exe**](https://github.com/HydrogenB/who-ate-my-disk/releases/latest) · [ภาษาไทย](README.th.md)
 
-![My AI agents ate 29.69 GB of my disk](assets/bill.png)
+![My AI agents ate 29.70 GB of my disk](assets/bill.png)
 
 **How much did yours eat?**
 
@@ -192,4 +192,4 @@ If this gave you disk space back, a star helps other people find it.
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE). Thai text is set in Noto Sans Thai, included under the [SIL Open Font License](assets/fonts/OFL.txt).

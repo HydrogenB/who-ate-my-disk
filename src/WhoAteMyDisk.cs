@@ -348,6 +348,30 @@ static class L
     public static string F(string key, params object[] args) { try { return string.Format(T(key), args); } catch (FormatException) { return T(key); } }
 }
 
+// Noto Sans Thai (SIL Open Font License) travels inside the exe: Windows has no copy of it.
+// WPF can only load a font from a file, so it is unpacked next to the settings once.
+static class Fonts
+{
+    // A font reference to put in a FontFamily list, or "" when unpacking failed (Windows' own Thai font is used then).
+    public static string Thai()
+    {
+        try
+        {
+            string dir = Path.Combine(Settings.Dir, "fonts"); Directory.CreateDirectory(dir);
+            Assembly asm = Assembly.GetExecutingAssembly();
+            foreach (string res in asm.GetManifestResourceNames().Where(n => n.StartsWith("font.")))
+                using (Stream src = asm.GetManifestResourceStream(res))
+                {
+                    string file = Path.Combine(dir, res.Substring(5));
+                    if (File.Exists(file) && new FileInfo(file).Length == src.Length) continue;
+                    using (FileStream dst = File.Create(file)) src.CopyTo(dst);
+                }
+            return new Uri(dir + "\\").AbsoluteUri + "#Noto Sans Thai, ";
+        }
+        catch (Exception) { return ""; }
+    }
+}
+
 static class Settings
 {
     public static readonly string Dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "WhoAteMyDisk");
@@ -528,7 +552,7 @@ class Ui
     public Window Build()
     {
         // [[key]] in the markup is replaced by the text of the current language.
-        w = (Window)XamlReader.Parse(Regex.Replace(Xaml, @"\[\[([\w.]+)\]\]", m => SecurityElement.Escape(L.T(m.Groups[1].Value))));
+        w = (Window)XamlReader.Parse(Regex.Replace(Xaml.Replace("Leelawadee UI", Fonts.Thai() + "Leelawadee UI"), @"\[\[([\w.]+)\]\]", m => SecurityElement.Escape(L.T(m.Groups[1].Value))));
         w.Icon = Bill.Icon();
         main = Get<FrameworkElement>("Main"); overlay = Get<FrameworkElement>("Overlay"); busy = Get<ProgressBar>("Busy"); mascotBox = Get<FrameworkElement>("MascotBox");
         safeCard = Get<FrameworkElement>("SafeCard"); composer = Get<FrameworkElement>("Composer"); askHint = Get<FrameworkElement>("AskHint");
@@ -1617,8 +1641,8 @@ static class Bill
   <Border HorizontalAlignment='Right' VerticalAlignment='Bottom' Margin='0,0,56,44' Background='#1B1E26' BorderBrush='#2C303B' BorderThickness='1' CornerRadius='24' Padding='22,18'>
     <StackPanel Orientation='Horizontal'>
       <StackPanel VerticalAlignment='Center' Margin='0,0,22,0'>
-        <TextBlock Text='How much did yours eat?' FontSize='27' FontWeight='SemiBold' Foreground='#EDEEF0'/>
-        <TextBlock Text='Scan to find out. Free, for Windows.' FontSize='18' Foreground='#FFB58A' Margin='0,4,0,0'/>
+        <TextBlock Text='Open source, free forever' FontSize='27' FontWeight='SemiBold' Foreground='#EDEEF0'/>
+        <TextBlock Text='Check your own disk. A star keeps it going.' FontSize='18' Foreground='#FFB58A' Margin='0,4,0,0'/>
         <TextBlock x:Name='Url' FontSize='16' Foreground='#7C8492' Margin='0,6,0,0'/>
       </StackPanel>
       <Border Background='White' CornerRadius='12' Padding='6'><Image x:Name='Qr' Width='112' Height='112' RenderOptions.BitmapScalingMode='NearestNeighbor'/></Border>
@@ -1653,10 +1677,10 @@ static class Bill
     <DockPanel>
       <Border DockPanel.Dock='Right' Background='White' CornerRadius='20' Padding='10'><Image x:Name='Qr' Width='210' Height='210' RenderOptions.BitmapScalingMode='NearestNeighbor'/></Border>
       <StackPanel VerticalAlignment='Center'>
-        <TextBlock Text='How much did' FontSize='50' FontWeight='SemiBold' Foreground='#EDEEF0'/>
-        <TextBlock Text='yours eat?' FontSize='50' FontWeight='SemiBold' Foreground='#EDEEF0'/>
-        <TextBlock Text='Scan to find out. Free.' FontSize='32' Foreground='#FFB58A' Margin='0,10,0,0'/>
-        <TextBlock x:Name='Url' FontSize='23' Foreground='#7C8492' Margin='0,10,0,0'/>
+        <TextBlock Text='Open source, free forever' FontSize='41' FontWeight='SemiBold' Foreground='#EDEEF0'/>
+        <TextBlock Text='Check your own disk.' FontSize='29' Foreground='#C9CED6' Margin='0,14,0,0'/>
+        <TextBlock Text='A star on GitHub keeps it going.' FontSize='29' Foreground='#FFB58A' Margin='0,4,0,0'/>
+        <TextBlock x:Name='Url' FontSize='23' Foreground='#7C8492' Margin='0,16,0,0'/>
       </StackPanel>
     </DockPanel>
   </Border>
@@ -1665,7 +1689,7 @@ static class Bill
 
 static class Program
 {
-    public const string Version = "0.1.2";
+    public const string Version = "0.1.3";
     [STAThread]
     static int Main(string[] args)
     {
