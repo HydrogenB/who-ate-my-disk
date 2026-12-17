@@ -61,6 +61,16 @@ Before anything is deleted you see the full list, with the risky ones first. The
 
 ![The confirmation list before anything is deleted](assets/screens/confirm.png)
 
+### You see it working, then you get a slip
+
+While it cleans, a bar fills, the count goes up ("Cleaned 1,200 of 2,409 files") and each finished item fades out of the list. Folders that are cleared whole go to the Recycle Bin in one move, so big caches take seconds, not minutes.
+
+When it is done you get a slip: what you took back, per app. **Copy picture** or **Save picture** and post it. If things went to the Recycle Bin, the summary reminds you to empty it and has a button that opens it.
+
+| | |
+|---|---|
+| ![The summary after a clean, with the slip and its copy and save buttons](assets/screens/done.png) | <img src="assets/slip.png" width="300" alt="The slip: I took back 124.0 MB from my AI tools"> |
+
 ### Filter by tool and by age
 
 Click a name under the bar to see only that tool, or open **From** to switch tools on and off. **When** limits everything to things older than a week, a month, three months or a year.
