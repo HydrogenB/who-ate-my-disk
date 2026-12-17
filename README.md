@@ -31,7 +31,7 @@ You build things with AI for a few weeks. One day Windows says the disk is full.
 
 ![The main screen: a total, where it came from, and a list you decide on](assets/screens/main.png)
 
-- **One file, about 430 KB.** No installer, no account, no API key, no telemetry.
+- **One file, under 500 KB.** No installer, no account, no API key, no telemetry.
 - **Nothing is deleted until you approve a list.** Things go to the Recycle Bin first by default.
 - **Your logins, settings, skills, plugins and saved memory are never touched.**
 - **English and ไทย**, and adding a language is one text file.
@@ -128,6 +128,8 @@ One exception to know about: *Past Cowork tasks* contain each task's own copy of
 - The Recycle Bin is the default, and space comes back when you empty it. Files too large for the bin are deleted directly by Windows. **WSL has no Recycle Bin**: things inside WSL are deleted for good, and the app says so before you confirm.
 - The result is counted from what is really gone afterwards, not from what was attempted.
 - A history of what was cleaned is kept in `%LOCALAPPDATA%\WhoAteMyDisk\history.log`.
+![A button appears when a newer version is out](assets/screens/update.png)
+
 - **Network:** at start the app asks GitHub once whether a newer version exists, and shows a button if so. It sends nothing about your PC. Apart from that the app does not go online. If you use the ask box, the AI tool you chose talks to its own service.
 
 ## Good to know
