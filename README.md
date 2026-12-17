@@ -1,62 +1,113 @@
+<div align="center">
+
+<img src="assets/mascot.png" width="120" alt="Who Ate My Disk mascot: an orange SSD with a bite taken out of it">
+
 # Who Ate My Disk?
 
-**Your AI coding tools are eating your SSD.**
+**Your AI coding tools are eating your SSD. See how much, and get it back.**
 
-A little assistant for Windows that shows what Claude Code, Claude Desktop and Codex / ChatGPT left on your PC, explains it in plain words, and clears what you approve. Made for people who build things with AI for fun, not for developers.
+A free disk cleaner for Windows that finds what Claude Code, Claude Desktop, Codex / ChatGPT, Gemini, Cursor and friends left on your PC, explains every item in plain words, and clears only what you approve.
 
-![My AI agents ate 29.52 GB of my disk](assets/bill.png)
+[![Download](https://img.shields.io/github/v/release/HydrogenB/who-ate-my-disk?label=download&color=FF6A1A)](https://github.com/HydrogenB/who-ate-my-disk/releases/latest)
+[![License: MIT](https://img.shields.io/badge/license-MIT-3DDC97)](LICENSE)
+[![Stars](https://img.shields.io/github/stars/HydrogenB/who-ate-my-disk?color=FFC233)](https://github.com/HydrogenB/who-ate-my-disk/stargazers)
+![Windows 10 / 11](https://img.shields.io/badge/Windows-10%20%2F%2011-6EA8FF)
 
-- It looks, then tells you what it found and what it suggests. You say yes or no.
-- Nothing is deleted until you approve a list. By default things go to the Recycle Bin first.
-- Your logins, settings, skills, plugins and saved memory are never touched.
-- No account, no API key, no telemetry. One `.exe`, about 300 KB, nothing to install.
+[**Download WhoAteMyDisk.exe**](https://github.com/HydrogenB/who-ate-my-disk/releases/latest) · [ภาษาไทย](README.th.md)
+
+![My AI agents ate 29.69 GB of my disk](assets/bill.png)
 
 **How much did yours eat?**
 
-![The app](assets/screenshot.png)
+</div>
 
-## Try it
+---
 
-1. Download `WhoAteMyDisk.exe` from Releases and run it. It looks around and deletes nothing.
-2. Press **Share my bill** for a picture of your own total. It has app names and sizes only: no file names, user names or project names.
-3. Pick what you want: **Just the junk**, **I stopped using Claude**, **I stopped using Codex**, or **Everything**. Or add single items yourself.
-4. Press **Clean up** and confirm.
+## Why
 
-Windows SmartScreen may warn because the file is unsigned: *More info → Run anyway*, or build it yourself (below).
-Close Claude and Codex before cleaning. Files they are using are skipped and reported.
+You build things with AI for a few weeks. One day Windows says the disk is full. Somewhere there are gigabytes of old chats, caches, test browsers, downloaded models and a whole virtual computer you never asked for, spread over folders with names like `.claude`, `vm_bundles` and `npm-cache`.
 
-## Two kinds of things
+**Who Ate My Disk?** looks in exactly those places, tells you what each thing is, and cleans what you say yes to. It is made for people who build with AI for fun, not only for developers.
 
-| | What it is | Selected for you? |
-|---|---|---|
-| **Junk** | Temporary files the apps rebuild by themselves. You lose nothing. | Yes |
-| **Your stuff** | Old chats, pictures and files the AI made for you, big downloads. Each one says what you lose. | Never. You decide. |
+![The main screen: a total, where it came from, and a list you decide on](assets/screens/main.png)
 
-## Ask in your own words (optional)
+- **One file, about 430 KB.** No installer, no account, no API key, no telemetry.
+- **Nothing is deleted until you approve a list.** Things go to the Recycle Bin first by default.
+- **Your logins, settings, skills, plugins and saved memory are never touched.**
+- **English and ไทย**, and adding a language is one text file.
 
-Everything above works by itself. If Claude Code or Codex is installed, an **Ask Claude Code** / **Ask Codex** button appears. Turn it on and you can type questions in any language:
+## Get started
 
-- "I need 10 GB back, what should go?"
+1. Download `WhoAteMyDisk.exe` from [Releases](https://github.com/HydrogenB/who-ate-my-disk/releases/latest) and run it. It only looks. Nothing is deleted.
+2. Read the total. Pick what you want: **Just the junk**, **I stopped using Claude**, **I stopped using Codex**, **Tool downloads** or **Everything**. Or pick single items.
+3. Press **Clean up**, read the list, confirm.
+
+Windows SmartScreen may warn because the file is not signed: *More info → Run anyway*, or [build it yourself](#build-it-yourself) in one command.
+Close your AI apps before cleaning. Files they are using are skipped and reported.
+
+## What you get
+
+### It tells you what matters
+
+Only things that **cannot be made again** carry a red warning, for example your old chats or pictures an AI made for you. Everything else either rebuilds itself or downloads again when needed.
+
+![Items that cannot be made again are marked in red](assets/screens/warnings.png)
+
+Before anything is deleted you see the full list, with the risky ones first. The focus starts on **Cancel**, so pressing Enter never deletes by accident.
+
+![The confirmation list before anything is deleted](assets/screens/confirm.png)
+
+### Filter by tool and by age
+
+Click a name under the bar to see only that tool, or open **From** to switch tools on and off. **When** limits everything to things older than a week, a month, three months or a year.
+
+| By tool | By age |
+|---|---|
+| ![Filter by tool](assets/screens/filter-tools.png) | ![Filter by age](assets/screens/filter-time.png) |
+
+### Ask in your own words (optional)
+
+Everything above works by itself. If Claude Code, Codex, Gemini CLI or OpenCode is installed, an ask box appears. Type a question in any language:
+
+- "I need 10 GB back. What should go?"
 - "What is the Cowork thing? Do I need it?"
 
-How it works, and what it cannot do:
+![Claude Code suggests what to clean and changes the plan](assets/screens/ask.png)
+
+What the helper can and cannot do:
 
 - It uses the tool you already have, signed in with your own account. No API key.
-- It is sent the list of items (names and sizes, no file paths) and your question. Nothing else.
-- It runs with its tools switched off and saves no chat of its own, so it leaves no new clutter.
-- It can explain and change what is in the plan. It cannot delete anything. Only the **Clean up** button does, after you confirm.
+- It gets your question and the list of items: names and sizes, **no file paths**. You are asked once before anything is sent.
+- It is asked only to answer, and it saves no chat of its own where the tool allows that.
+- It can explain and change what is picked. **It cannot delete through this app.** Only the Clean up button does, after you confirm.
 
-The app itself never goes online. The only network traffic is that tool talking to its own service when you ask.
+### Share your bill
+
+**Share my bill** makes the picture at the top of this page from your own numbers and copies it to the clipboard. It has app names and sizes only: no file names, user names or project names.
+
+### In your language
+
+![The app in Thai](assets/screens/thai.png)
+
+The globe button switches language without looking at the disk again. To add one, copy [`lang/en.txt`](lang/en.txt) to `lang/<code>.txt`, translate the text after each `=`, and put the file in a `lang` folder next to the exe (or add it to `build.cmd`). Pull requests with new languages are welcome.
 
 ## What it looks at
 
-| App | Junk | Your stuff |
+| From | Junk (safe to clear) | Yours to decide |
 |---|---|---|
-| Claude Code | Cache, pasted text copies, terminal snapshots, session leftovers, debug and usage notes | Old chats, leftover work files, files you attached, undo history |
-| Claude Desktop | App and graphics caches, crash reports, logs | Cowork's virtual computer, past Cowork tasks, built-in Claude Code downloads |
-| Codex / ChatGPT | Cache, temporary files, logs, app and graphics caches | Old chats, archived chats, pictures Codex made, leftover downloads and work files, files Codex made for you |
+| **Claude Code** | Cache, pasted text copies, terminal snapshots, session leftovers, debug and usage notes | Old chats, leftover work files, files you attached, undo history |
+| **Claude Desktop** | App and graphics caches, crash reports, logs | Cowork's virtual computer, past Cowork tasks, built-in Claude Code downloads |
+| **Codex / ChatGPT** | Cache, temporary files, logs, app caches | Old chats, archived chats, pictures Codex made, leftover downloads, files Codex made for you |
+| **Gemini CLI, Antigravity** | App caches, logs | Old chats, task notes and plans, browser recordings |
+| **Cursor, Windsurf, OpenCode** | App caches, crash reports, logs | |
+| **Package downloads** | | npm, pnpm, Yarn, Bun, Deno, pip, uv, Poetry, Conda, Rust (cargo), Go, NuGet, Gradle, Maven, node-gyp, Electron |
+| **Test browsers** | | Playwright, Puppeteer, Cypress |
+| **AI models** | | Hugging Face, Ollama, PyTorch |
+| **WSL** | The same Claude Code and Codex junk inside each Linux distro | The same chats and package downloads inside each Linux distro |
 
-The exact folder list is the `Targets()` function at the top of [`src/WhoAteMyDisk.cs`](src/WhoAteMyDisk.cs). Adding an item is one line.
+Package downloads, test browsers and models are shared by every project on the PC, so they are never picked for you. Clearing them loses nothing of yours: a project downloads them again when it needs them.
+
+The exact folder list is the `Targets()` function at the top of [`src/WhoAteMyDisk.cs`](src/WhoAteMyDisk.cs). Adding a place is one line.
 
 ## What it never touches
 
@@ -65,51 +116,74 @@ The exact folder list is the `Targets()` function at the top of [`src/WhoAteMyDi
 - Skills, plugins, agents, hooks
 - Memory: `memory` folders inside Claude Code projects are skipped even when old chats are deleted
 - Anything reached through a junction or symlink
-- Codex's SQLite databases
+- Real project environments (Poetry's `virtualenvs`), toolchains and installed programs
+- Databases of the apps (for example Codex's SQLite files)
 
 One exception to know about: *Past Cowork tasks* contain each task's own copy of its login file.
 
-## Safety model
+## Safety and privacy
 
 - Only the folders in `Targets()` are ever opened.
-- "Your stuff" is never pre-selected by the app. A connected agent is told to add it only when you clearly ask.
-- The Recycle Bin is the default. Space comes back when you empty it. Files too large for the bin are deleted directly by Windows.
+- Only junk is picked for you. Everything else waits for your choice.
+- The Recycle Bin is the default, and space comes back when you empty it. Files too large for the bin are deleted directly by Windows. **WSL has no Recycle Bin**: things inside WSL are deleted for good, and the app says so before you confirm.
 - The result is counted from what is really gone afterwards, not from what was attempted.
-- History is written to `%LOCALAPPDATA%\WhoAteMyDisk\history.log`.
+- A history of what was cleaned is kept in `%LOCALAPPDATA%\WhoAteMyDisk\history.log`.
+- **Network:** at start the app asks GitHub once whether a newer version exists, and shows a button if so. It sends nothing about your PC. Apart from that the app does not go online. If you use the ask box, the AI tool you chose talks to its own service.
 
-## The mascot
+## Good to know
 
-The assistant is drawn as vector layers (`body`, `screen`, `eyes`, `mouth`, `pins`, `crumbs`) and has six states that follow the app: `idle`, `scanning`, `shocked`, `cleaning`, `done`, `error`. The motions live as `M_<state>` storyboards in the source and the layered artwork is in [`assets/mascot.svg`](assets/mascot.svg).
+- Looking through package caches can take 10 to 30 seconds on a PC with many projects.
+- Reading WSL folders starts a distro that was stopped. WSL support is new and has not yet been tried on a real WSL install: please [open an issue](https://github.com/HydrogenB/who-ate-my-disk/issues) with what you see.
+- The Gemini, Antigravity, Cursor and OpenCode folders come from their documented layouts and have had less testing than Claude and Codex.
+- Windows x64 only for now.
 
-## Command line
+## Build it yourself
+
+Needs only Windows 10 or 11. It uses the C# compiler that ships with Windows, so there is nothing to install:
+
+```
+build.cmd
+```
+
+This compiles `WhoAteMyDisk.exe` and runs the self-test: path patterns, the age filter, skipped folders, junction safety, both delete modes, empty-folder cleanup and complete translations, inside a throwaway temp folder.
 
 ```
 WhoAteMyDisk.exe --bill bill.png     look only, write the shareable picture
 WhoAteMyDisk.exe --selftest          exit code 0 = pass
 ```
 
-## Build
+The whole app is one C# file with no dependencies. The mascot is vector artwork with named layers ([`assets/mascot.svg`](assets/mascot.svg)) and six states that follow the app: `idle`, `scanning`, `shocked`, `cleaning`, `done`, `error`.
 
-Needs only Windows 10/11 (uses the C# compiler that ships with .NET Framework 4.x):
+## Questions people ask
 
-```
-build.cmd
-```
+**Why is my `.claude` folder so big?**
+Mostly old chats in `.claude\projects` and leftover work files in your temp folder. Both show up here with their size.
 
-This compiles `WhoAteMyDisk.exe` and runs the self-test, which covers path expansion, the age filter, skipped folders, junction safety, both delete modes and empty-folder cleanup, inside a throwaway temp folder.
+**What is `vm_bundles` in the Claude folder, and can I delete it?**
+It is the virtual computer Claude Desktop downloads to run Cowork, often more than 10 GB. It is safe to remove. If you use Cowork again it downloads again.
 
-## Not built yet
+**Is it safe to delete the npm, pip or cargo cache?**
+Yes. Nothing of yours is in there. The next install downloads what it needs again, which needs internet.
 
-Today the app looks at what is on disk now. It does not watch the AI tools while they work, so it cannot say which chat or command created a file. Planned, in this order:
+**Will I lose my Claude or Codex login, settings or memory?**
+No. Those files are not on the list at all.
 
-1. A storage receipt per session: what one run downloaded, installed and left behind, and how sure we are about each line.
-2. Things the tools install outside your project: browsers for testing, package caches, downloaded models, Docker images. These are shared with your own work, so they will never be removed automatically.
-3. Letting a connected agent look for leftovers the built-in list does not know, read-only.
-4. A storage budget and a warning on large downloads.
-5. More tools (Cursor, Gemini CLI) and macOS.
+**Does it send my files anywhere?**
+No. See [Safety and privacy](#safety-and-privacy).
 
-Other limits: Windows x64 only, English interface (a connected agent answers in your language), and loose files directly in `%TEMP%` are not looked at.
+## Roadmap
+
+1. A storage receipt per session: what one AI run downloaded and left behind.
+2. Docker images and other large things AI tools set up.
+3. A warning when a tool is about to download something big.
+4. More languages. macOS and Linux.
+
+## Contributing
+
+Bug reports, new places to look and translations are welcome. Please keep the rule that makes this app trustworthy: **it never deletes what the user has not seen and approved.**
+
+If this gave you disk space back, a star helps other people find it.
 
 ## License
 
-MIT
+[MIT](LICENSE)
