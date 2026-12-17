@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Compiles the app's single source file together with the tests, so internals are reachable without changing the app. -->
+  <PropertyGroup>
+    <TargetFramework>net48</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <PlatformTarget>x64</PlatformTarget>
+    <LangVersion>7.3</LangVersion>
+    <IsPackable>false</IsPackable>
+    <DebugType>portable</DebugType>
+    <Optimize>false</Optimize>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="..\..\src\WhoAteMyDisk.cs" Link="WhoAteMyDisk.cs" />
+    <EmbeddedResource Include="..\..\assets\mascot.png" LogicalName="mascot.png" />
+    <EmbeddedResource Include="..\..\assets\qr.png" LogicalName="qr.png" />
+    <EmbeddedResource Include="..\..\assets\fonts\NotoSansThai-Regular.ttf" LogicalName="font.NotoSansThai-Regular.ttf" />
+    <EmbeddedResource Include="..\..\assets\fonts\NotoSansThai-SemiBold.ttf" LogicalName="font.NotoSansThai-SemiBold.ttf" />
+    <EmbeddedResource Include="..\..\lang\en.txt" LogicalName="lang.en.txt" />
+    <EmbeddedResource Include="..\..\lang\th.txt" LogicalName="lang.th.txt" />
+    <Reference Include="System.Web.Extensions" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.11.1" />
+    <PackageReference Include="MSTest.TestAdapter" Version="3.6.4" />
+    <PackageReference Include="MSTest.TestFramework" Version="3.6.4" />
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
+  </ItemGroup>
+</Project>

@@ -155,13 +155,16 @@ public static class Core
         return t;
     }
 
+    // Where Windows lists WSL distros. Tests point it elsewhere so they never touch a real distro.
+    internal static string LxssKey = @"Software\Microsoft\Windows\CurrentVersion\Lxss";
+
     // WSL distros registered for this user (not Docker's own). Reading their files starts a distro that is stopped.
     static List<string> Distros()
     {
         var list = new List<string>();
         try
         {
-            using (var k = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Lxss"))
+            using (var k = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(LxssKey))
                 if (k != null) foreach (string id in k.GetSubKeyNames())
                     using (var d = k.OpenSubKey(id))
                     {
@@ -354,11 +357,13 @@ static class L
 static class Fonts
 {
     // A font reference to put in a FontFamily list, or "" when unpacking failed (Windows' own Thai font is used then).
-    public static string Thai()
+    public static string Thai() { return Thai(Path.Combine(Settings.Dir, "fonts")); }
+
+    internal static string Thai(string dir)
     {
         try
         {
-            string dir = Path.Combine(Settings.Dir, "fonts"); Directory.CreateDirectory(dir);
+            Directory.CreateDirectory(dir);
             Assembly asm = Assembly.GetExecutingAssembly();
             foreach (string res in asm.GetManifestResourceNames().Where(n => n.StartsWith("font.")))
                 using (Stream src = asm.GetManifestResourceStream(res))
@@ -375,7 +380,7 @@ static class Fonts
 
 static class Settings
 {
-    public static readonly string Dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "WhoAteMyDisk");
+    public static string Dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "WhoAteMyDisk"); // not readonly: tests point it at a sandbox
     static Dictionary<string, string> d;
     static void Load()
     {
@@ -442,6 +447,7 @@ static class Agent
 {
     const string Sys = "You are a helper inside a disk cleanup app. You cannot run tools. Output only one JSON object.";
     const string Stdin = "Answer the request given on standard input. Output only the JSON object it asks for.";
+    internal static int TimeoutMs = 120000;
 
     // A button appears only for a tool that is installed.
     public static List<AgentDef> Installed()
@@ -491,7 +497,7 @@ static class Agent
                 if (viaStdin) { byte[] bytes = Encoding.UTF8.GetBytes(prompt); p.StandardInput.BaseStream.Write(bytes, 0, bytes.Length); } // UTF-8, not the console code page
                 p.StandardInput.Close();
                 Task<string> so = p.StandardOutput.ReadToEndAsync(), se = p.StandardError.ReadToEndAsync();
-                if (!p.WaitForExit(120000))
+                if (!p.WaitForExit(TimeoutMs))
                 {
                     try { Process.Start(new ProcessStartInfo("taskkill", "/T /F /PID " + p.Id) { CreateNoWindow = true, UseShellExecute = false }).WaitForExit(); } catch (Exception) { }
                     throw new Exception("no answer after 2 minutes");
@@ -543,7 +549,11 @@ class Ui
     List<RowVM> allRows = new List<RowVM>(), rows = new List<RowVM>(); List<AgentDef> agents; AgentDef agent;
     bool applying, syncing, gazeOn; TaskCompletionSource<bool> dlg; Storyboard motion;
     DispatcherTimer typer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(16) }; string line = ""; int shown;
-    static readonly string LogPath = Path.Combine(Settings.Dir, "history.log");
+    static string LogPath { get { return Path.Combine(Settings.Dir, "history.log"); } } // read when used, so it always follows Settings.Dir
+    // What the window reaches outside itself. Tests replace these so nothing opens and nothing is fetched.
+    internal static string UpdateUrl = "https://api." + Bill.RepoUrl.Replace(".com/", ".com/repos/") + "/releases/latest";
+    internal static string PicturesDir = Environment.GetFolderPath(Environment.SpecialFolder.MyPictures);
+    internal static Action<string> Launch = what => Process.Start(what);
 
     [DllImport("dwmapi.dll")]
     static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int value, int size);
@@ -581,7 +591,7 @@ class Ui
         foreach (string once in new[] { "shocked", "done", "error" })
         {
             string mood = once; Storyboard sb = (Storyboard)w.FindResource("M_" + once);
-            sb.Completed += delegate { if (motion != sb) return; if (mood == "done") Play("idle"); else SetMood("idle"); };
+            sb.Completed += delegate { if (mood == "done") Play("idle"); else SetMood("idle"); }; // a stopped move raises no Completed
         }
 
         Get<Button>("Rescan").Click += async delegate { await Scan(); };
@@ -664,7 +674,7 @@ class Ui
         {
             ServicePointManager.SecurityProtocol |= (SecurityProtocolType)3072; // TLS 1.2
             string json;
-            using (var wc = new WebClient()) { wc.Headers["User-Agent"] = "WhoAteMyDisk"; json = await wc.DownloadStringTaskAsync("https://api." + Bill.RepoUrl.Replace(".com/", ".com/repos/") + "/releases/latest"); }
+            using (var wc = new WebClient()) { wc.Headers["User-Agent"] = "WhoAteMyDisk"; json = await wc.DownloadStringTaskAsync(UpdateUrl); }
             string tag = (new JavaScriptSerializer().Deserialize<Dictionary<string, object>>(json)["tag_name"] as string ?? "").TrimStart('v');
             if (new Version(tag) <= new Version(Program.Version)) return;
             Button b = Get<Button>("Update"); b.Content = L.F("top.update", tag); b.Visibility = Visibility.Visible;
@@ -715,7 +725,7 @@ class Ui
     // Opens a folder, file or link. A folder that is gone or a missing default app is reported, not fatal.
     void Open(string what)
     {
-        try { Process.Start(what); }
+        try { Launch(what); }
         catch (Exception ex) { SetMood("error"); Say(L.F("say.open.fail", ex.Message)); }
     }
 
@@ -888,7 +898,8 @@ class Ui
         if (!ok) return;
 
         SetBusy(true); status.Text = L.T("status.cleaning"); SetMood("cleaning"); Say(L.T("say.munch"));
-        if (days > 0) foreach (RowVM r in pick) r.Row.Files.RemoveAll(f => { try { f.Refresh(); return f.Exists && f.LastWriteTime >= limit; } catch (Exception) { return true; } });
+        // With an age filter, leave files changed since the scan; drop files already gone (nothing to delete, and nothing failed).
+        if (days > 0) foreach (RowVM r in pick) r.Row.Files.RemoveAll(f => { try { f.Refresh(); return !f.Exists || f.LastWriteTime >= limit; } catch (Exception) { return true; } });
         // One item failing (a folder that vanished, a drive that went away) must not stop the others.
         var done = await Task.Run(() => pick.Select(r =>
         {
@@ -916,7 +927,7 @@ class Ui
     {
         List<Row> ai = allRows.Where(r => Core.IsAi(r.App)).Select(r => r.Row).ToList(); // the bill is about AI apps only
         if (ai.Count == 0) { Say(L.T("say.share.none")); return; }
-        string file = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyPictures), "who-ate-my-disk.png");
+        string file = Path.Combine(PicturesDir, "who-ate-my-disk.png");
         try
         {
             BitmapSource bmp = Bill.Render(ai, true); // phones first: the tall one is what gets copied
@@ -930,7 +941,7 @@ class Ui
     // ---- optional agent ----
     async Task AskAgent(string question)
     {
-        question = (question ?? "").Trim();
+        question = question.Trim();
         if (agent == null || question.Length == 0 || !main.IsEnabled) return;
         AgentDef a = agent;
         if (Settings.Get("ok." + a.Id) != "1") // asked once per agent: what leaves this PC, and what the agent cannot do
@@ -1719,67 +1730,9 @@ static class Program
     static int Main(string[] args)
     {
         L.Load();
-        if (args.Length > 0 && args[0] == "--selftest") return SelfTest();
         // Scan only (nothing is deleted) and write the shareable bill image.
         if (args.Length > 1 && (args[0] == "--bill" || args[0] == "--bill-tall")) { Bill.Save(Bill.Render(Core.Scan(DateTime.MaxValue).Where(r => Core.IsAi(r.Target.App)).ToList(), args[0] == "--bill-tall"), args[1]); return 0; }
         new Application().Run(new Ui().Build());
         return 0;
-    }
-
-    // Exit code 0 = pass; otherwise the number of the failed check.
-    static int SelfTest()
-    {
-        string root = Path.Combine(Path.GetTempPath(), "aicleaner-selftest-" + Guid.NewGuid().ToString("N"));
-        string t = Path.Combine(root, "target"), outside = Path.Combine(root, "outside");
-        try
-        {
-            Directory.CreateDirectory(Path.Combine(t, "sub")); Directory.CreateDirectory(Path.Combine(t, "memory")); Directory.CreateDirectory(outside);
-            string fresh = Path.Combine(t, "sub", "new.txt"), old = Path.Combine(t, "sub", "old.txt"), old2 = Path.Combine(t, "old2.txt");
-            string keep = Path.Combine(t, "memory", "keep.txt"), victim = Path.Combine(outside, "victim.txt");
-            foreach (string f in new[] { fresh, old, old2, keep, victim }) File.WriteAllText(f, "x");
-            foreach (string f in new[] { old, old2, keep, victim }) File.SetLastWriteTime(f, DateTime.Now.AddDays(-60));
-            Process.Start(new ProcessStartInfo("cmd", "/c mklink /J \"" + Path.Combine(t, "link") + "\" \"" + outside + "\"") { CreateNoWindow = true, UseShellExecute = false }).WaitForExit();
-            if (!Directory.Exists(Path.Combine(t, "link"))) return 1;
-            string[] skip = { "memory" };
-
-            Environment.SetEnvironmentVariable("AIC_T", root);
-            if (Core.Expand(@"%AIC_T%\tar*\sub").SingleOrDefault() != Path.Combine(t, "sub")) return 2;
-            if (Core.Expand(@"%AIC_NOPE%\x").Count != 0 || Core.Expand(@"%AIC_T%\missing").Count != 0) return 3;
-
-            // age filter: only the two old files, not the skipped folder, not through the junction
-            var files = new List<FileInfo>();
-            Core.Walk(t, skip, DateTime.Now.AddDays(-30), files);
-            if (files.Count != 2) return 4;
-            var one = new List<string> { t }; long[] r = Core.Clean(one, skip, files, false, false);
-            if (r[0] != 2 || r[1] != 0 || File.Exists(old) || File.Exists(old2)) return 5;
-            if (!File.Exists(fresh) || !File.Exists(keep) || !File.Exists(victim)) return 6;
-
-            // no age filter, Recycle Bin mode, two paths in one call
-            File.WriteAllText(old2, "x");
-            files = new List<FileInfo>();
-            Core.Walk(t, skip, DateTime.MaxValue, files);
-            if (files.Count != 2) return 7;
-            r = Core.Clean(one, skip, files, true, false);
-            if (r[0] != 2 || r[1] != 0 || File.Exists(fresh) || File.Exists(old2)) return 8;
-            if (Directory.Exists(Path.Combine(t, "sub"))) return 9;                       // emptied folder pruned
-            if (!File.Exists(keep) || !File.Exists(victim) || !Directory.Exists(t)) return 10; // skip + junction target + root kept
-            // wildcard roots: an emptied root is removed, a root that still has content stays
-            string g1 = Path.Combine(root, "git-1"), g2 = Path.Combine(root, "git-2");
-            Directory.CreateDirectory(g1); Directory.CreateDirectory(Path.Combine(g2, "memory"));
-            File.WriteAllText(Path.Combine(g1, "a"), "x"); File.WriteAllText(Path.Combine(g2, "memory", "k"), "x"); File.WriteAllText(Path.Combine(g2, "b"), "x");
-            List<string> gs = Core.Expand(@"%AIC_T%\git-*");
-            files = new List<FileInfo>();
-            foreach (string g in gs) Core.Walk(g, skip, DateTime.MaxValue, files);
-            r = Core.Clean(gs, skip, files, false, true);
-            if (gs.Count != 2 || r[0] != 2 || Directory.Exists(g1) || !File.Exists(Path.Combine(g2, "memory", "k"))) return 11;
-            if (L.Missing().Count > 0 || L.Codes.Count < 2) return 12;                    // every language has every text
-            if (Core.Targets().Any(x => L.T(x.Name) == x.Name || L.T(x.Note) == x.Note)) return 13; // every item has a name and a note
-            return 0;
-        }
-        finally
-        {
-            try { Directory.Delete(Path.Combine(t, "link")); } catch (Exception) { } // remove the junction itself first
-            try { Directory.Delete(root, true); } catch (Exception) { }
-        }
     }
 }
