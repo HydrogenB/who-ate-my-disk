@@ -10,7 +10,7 @@ Find out what Claude Code, Claude Desktop and Codex / ChatGPT left on your PC, i
 - Nothing is deleted until you approve a list.
 - Logins, settings, skills, plugins and memory are never touched.
 - Your data stays on your machine. No account, no API key, no telemetry, no network access.
-- One `.exe`, about 150 KB. No installer, no runtime to download.
+- One `.exe`, about 230 KB. No installer, no runtime to download.
 
 **How much did yours eat?**
 
