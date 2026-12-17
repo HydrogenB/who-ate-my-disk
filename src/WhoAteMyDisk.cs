@@ -232,15 +232,21 @@ public static class Core
     // Deletes the files, then removes folders left empty. Returns { bytes freed, files that could not be deleted },
     // counted by checking what is really gone afterwards. Roots matched by a wildcard are removed too once empty.
     // step is told how many files were just handled, so the window can show progress.
-    public static long[] Clean(Row row, bool recycle, Action<int> step = null)
+    // each is told about every file afterwards: the file, and whether it is gone.
+    public static long[] Clean(Row row, bool recycle, Action<int> step = null, Action<FileInfo, bool> each = null)
     {
         // Windows has no Recycle Bin for network paths such as WSL: there, files are deleted directly.
-        return Clean(row.Roots, row.Target.Skip, row.Files, recycle && row.Target.Where == "", Path.GetFileName(row.Target.Pattern).Contains("*"), step);
+        return Clean(row.Roots, row.Target.Skip, row.Files, recycle && row.Target.Where == "", Path.GetFileName(row.Target.Pattern).Contains("*"), step, each);
     }
 
-    public static long[] Clean(List<string> roots, string[] skip, List<FileInfo> files, bool recycle, bool removeRoots, Action<int> step = null)
+    // A move to the Recycle Bin gives no sign of life until it is done, so no single move is allowed to be huge:
+    // a folder of more than Big files goes as its subfolders instead (unless more than Loose files sit loose in it,
+    // which would have to go one by one), and a batch is closed after Big files or Batch items.
+    internal static int Big = 2000, Loose = 50, Batch = 200;
+
+    public static long[] Clean(List<string> roots, string[] skip, List<FileInfo> files, bool recycle, bool removeRoots, Action<int> step = null, Action<FileInfo, bool> each = null)
     {
-        step = step ?? (n => { });
+        step = step ?? (n => { }); each = each ?? ((f, gone) => { });
         if (recycle)
         {
             // The Recycle Bin is slow per item and package caches hold tens of thousands of small files, so a folder
@@ -249,9 +255,10 @@ public static class Core
             var items = new List<KeyValuePair<string, int>>(); var covered = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (string root in roots) Whole(root, skip, picked, removeRoots, items, covered);
             items.AddRange(files.Where(f => !covered.Contains(f.FullName)).Select(f => new KeyValuePair<string, int>(f.FullName, 1)));
-            for (int i = 0; i < items.Count; i += 200)
+            for (int i = 0; i < items.Count; )
             {
-                List<KeyValuePair<string, int>> batch = items.Skip(i).Take(200).ToList();
+                var batch = new List<KeyValuePair<string, int>>();
+                for (int n = 0; i < items.Count && n < Big && batch.Count < Batch; n += items[i++].Value) batch.Add(items[i]);
                 // A locked file can abort a whole batch, so retry the survivors one by one.
                 if (Recycle(batch.Select(k => k.Key)) != 0)
                     foreach (var k in batch)
@@ -272,7 +279,7 @@ public static class Core
             }
         }
         long freed = 0, failed = 0;
-        foreach (FileInfo f in files) { if (File.Exists(f.FullName)) failed++; else freed += f.Length; }
+        foreach (FileInfo f in files) { bool gone = !File.Exists(f.FullName); if (gone) freed += f.Length; else failed++; each(f, gone); }
         foreach (string root in roots) Prune(root, skip, !removeRoots);
         return new[] { freed, failed };
     }
@@ -293,6 +300,7 @@ public static class Core
                 if (c < 0) whole = false; else n += c;
             }
             if (!whole || !mayGo) return -1;
+            if (n > Big && own.Length <= Loose) return n; // too big for one move: its subfolders and files go on their own, Prune removes the shell
             items.RemoveRange(start, items.Count - start); // the folder goes as one item instead of its subfolders
             if (n > 0) items.Add(new KeyValuePair<string, int>(dir, n)); // an empty folder is left to Prune
             foreach (string f in own) covered.Add(f);
@@ -437,7 +445,7 @@ static class Settings
 
 public class RowVM : INotifyPropertyChanged
 {
-    public Row Row; public int Id; bool on, canAsk;
+    public Row Row; public int Id, Left; bool on, canAsk; string state = "";
     public RowVM(Row r, int id, bool ask) { Row = r; Id = id; canAsk = ask; }
     public string Name { get { return L.T(Row.Target.Name) + (Row.Target.Where == "" ? "" : " \u00B7 " + Row.Target.Where); } }
     public string App { get { return Row.Target.App; } }
@@ -451,7 +459,13 @@ public class RowVM : INotifyPropertyChanged
     public string RiskText { get { return L.T("risk.gone"); } }
     public Visibility RiskVisibility { get { return IsYours ? Visibility.Visible : Visibility.Collapsed; } } // only the dangerous ones are marked
     public Brush AppBrush { get { return Palette.For(App); } }
-    public bool IsChecked { get { return on; } set { on = value; if (PropertyChanged != null) PropertyChanged(this, new PropertyChangedEventArgs("IsChecked")); } }
+    public bool IsChecked { get { return on; } set { on = value; Tell("IsChecked"); } }
+    // While cleaning and after: "wait", "now", "done" or "skip" (Left files are still there). "" while picking.
+    public string State { get { return state; } set { state = value; Tell(""); } }
+    public bool Busy { get { return state != ""; } }
+    public string StateText { get { return state == "" ? "" : state == "skip" ? L.F("done.skipped", Left.ToString("N0")) : L.T("state." + state); } }
+    public Brush StateBrush { get { return Palette.Hex(state == "now" ? "#FF8A3D" : state == "done" ? "#3DDC97" : state == "skip" ? "#FF8A7A" : "#7C8492"); } }
+    void Tell(string name) { if (PropertyChanged != null) PropertyChanged(this, new PropertyChangedEventArgs(name)); }
     public Visibility AskVisibility { get { return canAsk ? Visibility.Visible : Visibility.Collapsed; } } // only when an agent is installed
     public event PropertyChangedEventHandler PropertyChanged;
 }
@@ -579,7 +593,7 @@ class Ui
     // Kept across a language switch, which rebuilds the window.
     static int days; static readonly HashSet<string> hidden = new HashSet<string>(); static List<Row> last;
 
-    BitmapSource slip; Window w; FrameworkElement main, overlay, safeCard, composer, askHint, mascotBox; ProgressBar busy; Panel intents, legend, ageList, toolList, agentBar; Grid bar; CheckBox recycle;
+    BitmapSource slip; string doneTitle, logFile; Window w; FrameworkElement main, overlay, safeCard, composer, askHint, mascotBox; ProgressBar busy; Panel intents, legend, ageList, toolList, agentBar; Grid bar; CheckBox recycle;
     Popup agePop, toolPop; ItemsControl safeList, reviewList, dlgList; ToggleButton safeToggle; TextBox askBox;
     TextBlock total, speech, safeSub, reviewHead, planText, status, ageText, toolText, dlgTitle, dlgBody;
     Button cleanBtn, safeDetails, dlgOk, dlgCancel;
@@ -637,9 +651,13 @@ class Ui
         Get<Button>("History").Click += delegate { if (File.Exists(LogPath)) Open(LogPath); else Say(L.T("say.history.none")); };
         dlgOk.Click += delegate { if (dlg != null) dlg.TrySetResult(true); };
         dlgCancel.Click += delegate { if (dlg != null) dlg.TrySetResult(false); };
+        Get<Button>("SlipClose").Click += delegate { dlg.TrySetResult(true); };
         RoutedEventHandler star = delegate { Open("https://" + Bill.RepoUrl); };
         Get<Button>("Star").Click += star; Get<Button>("DlgStar").Click += star;
-        Get<Button>("DlgBin").Click += delegate { Open("shell:RecycleBinFolder"); };
+        Get<Button>("BinBtn").Click += delegate { Open("shell:RecycleBinFolder"); };
+        Get<Button>("LogBtn").Click += delegate { Open(logFile); };
+        Get<Button>("SlipBtn").Click += async delegate { await ShowSlip(); };
+        Get<Button>("AgainBtn").Click += async delegate { await Scan(); };
         Get<Button>("DlgCopy").Click += (s, e) => Flash((Button)s, "slip.copy", "slip.copied", () => Clipboard.SetImage(slip));
         Get<Button>("DlgSave").Click += (s, e) => Flash((Button)s, "slip.save", "slip.saved", () => Bill.Save(slip, Path.Combine(PicturesDir, "who-ate-my-disk-slip.png")));
 
@@ -702,7 +720,6 @@ class Ui
 
         // Agents are optional: the ask box only exists when one is installed.
         agents = Agent.Installed();
-        composer.Visibility = agents.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         agent = agents.FirstOrDefault(a => a.Id == Settings.Get("agent")) ?? agents.FirstOrDefault();
         Popup agentPop = Get<Popup>("AgentPop"); TextBlock agentText = Get<TextBlock>("AgentText");
         agentText.Text = agent == null ? "" : agent.Label;
@@ -792,12 +809,23 @@ class Ui
         else { var _ = AskAgent(L.F("ask.item", row.Name, row.App)); }
     }
 
-    void SetBusy(bool on) { main.IsEnabled = !on; busy.Visibility = on ? Visibility.Visible : Visibility.Collapsed; busy.IsIndeterminate = true; }
+    // The window has three faces: 0 picking from everything found, 1 cleaning the picked things, 2 showing what was done.
+    void Stage(int n)
+    {
+        Visibility pick = n == 0 ? Visibility.Visible : Visibility.Collapsed, done = n == 2 ? Visibility.Visible : Visibility.Collapsed;
+        foreach (string name in new[] { "Filters", "Bar", "Legend", "CleanBtn", "Recycle" }) Get<UIElement>(name).Visibility = pick;
+        foreach (string name in new[] { "DonePanel", "SlipBtn", "AgainBtn" }) Get<UIElement>(name).Visibility = done;
+        composer.Visibility = n == 0 && agents.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        Get<ScrollViewer>("Scroll").ScrollToTop(); // each face starts at its top
+    }
+
+    // While busy nothing can be pressed. scroll: the list stays usable (a clean in progress), only the top buttons are off.
+    void SetBusy(bool on, bool scroll = false) { main.IsEnabled = !on || scroll; Get<UIElement>("Top").IsEnabled = !on; busy.Visibility = on ? Visibility.Visible : Visibility.Collapsed; busy.IsIndeterminate = true; }
 
     // reuse: draw the last result again (after a language switch) instead of reading the disk.
     async Task Scan(bool reuse = false)
     {
-        SetBusy(true); status.Text = L.T("status.looking"); SetMood("scanning"); Say(L.T("say.scanning"));
+        Stage(0); SetBusy(true); status.Text = L.T("status.looking"); SetMood("scanning"); Say(L.T("say.scanning"));
         allRows = new List<RowVM>(); rows = allRows; safeList.ItemsSource = null; reviewList.ItemsSource = null; // nothing half-drawn while looking
         safeCard.Visibility = reviewHead.Visibility = Get<UIElement>("Stats").Visibility = Visibility.Collapsed; Breakdown(); planText.Text = total.Text = "";
         DateTime cutoff = days == 0 ? DateTime.MaxValue : DateTime.Now.AddDays(-days);
@@ -807,7 +835,7 @@ class Ui
         last = found;
         int id = 0;
         allRows = found.OrderByDescending(r => r.Size).Select(r => new RowVM(r, ++id, agents.Count > 0)).ToList();
-        foreach (RowVM vm in allRows) vm.PropertyChanged += delegate { OnPick(); };
+        foreach (RowVM vm in allRows) vm.PropertyChanged += (s, e) => { if (e.PropertyName == "IsChecked") OnPick(); };
         BuildTools();
         SetBusy(false); status.Text = L.T("plan.hint");
         SetMood(allRows.Sum(r => r.Row.Size) > 10L << 30 ? "shocked" : "idle");
@@ -938,15 +966,6 @@ class Ui
         syncing = true; safeToggle.IsChecked = safe.Count > 0 && safe.All(r => r.IsChecked); syncing = false;
     }
 
-    // A cleaned item fades and folds away, so the list shows the work getting done. Items with files left stay.
-    void Vanish(RowVM r)
-    {
-        var c = (FrameworkElement)(safeList.ItemContainerGenerator.ContainerFromItem(r) ?? reviewList.ItemContainerGenerator.ContainerFromItem(r));
-        var fold = new ScaleTransform(); c.LayoutTransform = fold;
-        c.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(0, TimeSpan.FromMilliseconds(300)));
-        fold.BeginAnimation(ScaleTransform.ScaleYProperty, new DoubleAnimation(0, TimeSpan.FromMilliseconds(350)) { BeginTime = TimeSpan.FromMilliseconds(200), EasingFunction = new SineEase() });
-    }
-
     static string[] Line(RowVM r, string size, string warn = "") { return new[] { r.App + " \u00B7 " + r.Name, size, warn }; }
 
     async Task Clean()
@@ -957,10 +976,14 @@ class Ui
         DateTime limit = days == 0 ? DateTime.MaxValue : DateTime.Now.AddDays(-days);
         bool ok = await Ask(L.F(rb ? "clean.title.bin" : "clean.title.del", Core.Human(pick.Sum(r => r.Row.Size))),
             (mine > 0 ? L.F("clean.body.mine", mine) : L.T("clean.body.junk")) + " " + (rb && pick.Any(r => r.Row.Target.Where != "") ? L.T("clean.body.wsl") + " " : "") + L.T("clean.body.close"),
-            pick.OrderByDescending(r => r.IsYours).Select(r => Line(r, r.SizeText, r.IsYours ? "\u26A0  " + r.RiskText : "")), L.T(rb ? "clean.ok.bin" : "clean.ok.del"), "Danger", true, rb ? "bin?" : "del?");
+            pick.OrderByDescending(r => r.IsYours).Select(r => Line(r, r.SizeText, r.IsYours ? "\u26A0  " + r.RiskText : "")), L.T(rb ? "clean.ok.bin" : "clean.ok.del"), "Danger", rb ? "bin" : "del");
         if (!ok) return;
 
-        SetBusy(true); status.Text = L.T("status.cleaning"); SetMood("cleaning"); Say(L.T("say.munch"));
+        // From here the window shows only what was picked; each row says where it is: waiting, being cleaned, done.
+        Stage(1); safeCard.Visibility = reviewHead.Visibility = Get<UIElement>("Stats").Visibility = Visibility.Collapsed;
+        foreach (RowVM r in pick) r.State = "wait";
+        safeList.ItemsSource = null; reviewList.ItemsSource = pick; reviewList.UpdateLayout();
+        SetBusy(true, true); planText.Text = L.F("plan.cleaning", pick.Count); status.Text = L.T("status.cleaning"); SetMood("cleaning"); Say(L.T("say.munch"));
         // With an age filter, leave files changed since the scan; drop files already gone (nothing to delete, and nothing failed).
         if (days > 0) foreach (RowVM r in pick) r.Row.Files.RemoveAll(f => { try { f.Refresh(); return !f.Exists || f.LastWriteTime >= limit; } catch (Exception) { return true; } });
         // Progress: the bar fills by files handled, and the assistant names the item being cleaned.
@@ -969,32 +992,62 @@ class Ui
         IProgress<int> files = new Progress<int>(n => {
             handled += n; busy.Value = handled;
             status.Text = L.F("status.cleaning.n", handled.ToString("N0"), total.ToString("N0"), handled * 100 / Math.Max(total, 1)); });
-        IProgress<int> item = new Progress<int>(i => Say(L.F("say.munch.item", pick[i].Name, i + 1, pick.Count)));
-        IProgress<int> gone = new Progress<int>(i => Vanish(pick[i]));
+        IProgress<int> item = new Progress<int>(i => {
+            pick[i].State = "now"; Say(L.F("say.munch.item", pick[i].Name, i + 1, pick.Count));
+            ((FrameworkElement)reviewList.ItemContainerGenerator.ContainerFromItem(pick[i])).BringIntoView(); });
+        IProgress<int[]> ended = new Progress<int[]>(e => { pick[e[0]].Left = e[1]; pick[e[0]].State = e[1] == 0 ? "done" : "skip"; });
+        string toBin = L.T("log.bin"), deleted = L.T("log.del"), kept = L.T("log.kept");
         // One item failing (a folder that vanished, a drive that went away) must not stop the others.
         var done = await Task.Run(() => pick.Select((r, i) =>
         {
             item.Report(i);
-            try { long[] res = Core.Clean(r.Row, rb, files.Report); if (res[1] == 0) gone.Report(i); return new { r, res }; }
-            catch (Exception) { return new { r, res = new long[] { 0, r.Row.Files.Count } }; }
+            var log = new List<string>(); long[] res;
+            string how = rb && r.Row.Target.Where == "" ? toBin : deleted;
+            try { res = Core.Clean(r.Row, rb, files.Report, (f, gone) => log.Add("    " + (gone ? how : kept) + "   " + f.FullName)); }
+            catch (Exception) { res = new long[] { 0, r.Row.Files.Count }; }
+            ended.Report(new[] { i, (int)res[1] });
+            return new { r, res, log };
         }).ToList());
         long freed = done.Sum(d => d.res[0]), failed = done.Sum(d => d.res[1]);
-        string title = L.F(rb ? "done.title.bin" : "done.title.del", Core.Human(freed));
-        List<string[]> lines = done.Select(d => Line(d.r, Core.Human(d.res[0]), d.res[1] > 0 ? L.F("done.skipped", d.res[1].ToString("N0")) : "")).ToList();
+        doneTitle = L.F(rb ? "done.title.bin" : "done.title.del", Core.Human(freed)); logFile = null;
         try
         {
-            Directory.CreateDirectory(Settings.Dir);
-            var log = new List<string> { DateTime.Now.ToString("yyyy-MM-dd HH:mm") + "  " + title };
-            for (int i = 0; i < done.Count; i++) log.Add("    " + string.Join("   ", lines[i]).TrimEnd() + "   " + done[i].r.Folder);
-            File.AppendAllLines(LogPath, log);
+            // Every file is written down: one log per clean, and a line about it in the history.
+            string stamp = DateTime.Now.ToString("yyyy-MM-dd HH:mm"), file = Path.Combine(Settings.Dir, "logs", "clean-" + DateTime.Now.ToString("yyyy-MM-dd-HHmmss") + ".txt");
+            var all = new List<string> { stamp + "  " + doneTitle }; var brief = new List<string>(all);
+            foreach (var d in done)
+            {
+                string head = "    " + string.Join("   ", Line(d.r, Core.Human(d.res[0]), d.res[1] > 0 ? L.F("done.skipped", d.res[1].ToString("N0")) : "")).TrimEnd() + "   " + d.r.Folder;
+                brief.Add(head); all.Add(""); all.Add(head.Trim()); all.AddRange(d.log);
+            }
+            brief.Add("    " + L.F("done.log", file));
+            Directory.CreateDirectory(Path.GetDirectoryName(file));
+            File.WriteAllLines(file, all); File.AppendAllLines(LogPath, brief);
+            logFile = file;
         }
-        catch (Exception) { } // the history file is a convenience; cleaning already happened
-        // The summary comes first; the disk is read again only after it is closed.
-        SetBusy(false); status.Text = ""; SetMood("done"); Say(L.F("say.burp", title));
-        await Ask(title, (failed > 0 ? L.F("done.body.failed", failed.ToString("N0")) : L.T("done.body.ok")) + " " + L.T("done.body.history"),
-            lines, L.T("dlg.done"), "Primary", false, rb ? "bin!" : "del!",
-            Bill.Slip(done.GroupBy(d => d.r.App).Select(g => new KeyValuePair<string, long>(g.Key, g.Sum(d => d.res[0])))));
-        await Scan();
+        catch (Exception) { } // the log is a convenience; cleaning already happened
+        // What was done stays on screen. The disk is read again only when the person asks, and that starts over.
+        last = null; // a new window (language switch) must not draw the old list
+        Stage(2); SetBusy(false); CountTo(freed);
+        planText.Text = doneTitle; status.Text = failed > 0 ? L.F("done.body.failed", failed.ToString("N0")) : "";
+        Get<UIElement>("BinRow").Visibility = rb ? Visibility.Visible : Visibility.Collapsed;
+        Get<UIElement>("LogRow").Visibility = logFile != null ? Visibility.Visible : Visibility.Collapsed;
+        Get<TextBlock>("LogText").Text = L.F("done.log", logFile);
+        SetMood("done"); Say(L.F("say.burp", doneTitle));
+        slip = Bill.Slip(done.GroupBy(d => d.r.App).Select(g => new KeyValuePair<string, long>(g.Key, g.Sum(d => d.res[0]))));
+        await ShowSlip();
+    }
+
+    // The slip gets a window of its own: the picture, copy and save.
+    async Task ShowSlip()
+    {
+        FrameworkElement card = Get<FrameworkElement>("SlipCard"), ask = Get<FrameworkElement>("DlgCard");
+        Get<ImageBrush>("DlgSlip").ImageSource = slip; Get<TextBlock>("SlipTitle").Text = doneTitle;
+        ask.Visibility = Visibility.Collapsed; card.Visibility = Visibility.Visible;
+        bool was = main.IsEnabled; main.IsEnabled = false; overlay.Visibility = Visibility.Visible; Get<Button>("DlgCopy").Focus();
+        dlg = new TaskCompletionSource<bool>();
+        await dlg.Task;
+        overlay.Visibility = Visibility.Collapsed; main.IsEnabled = was; card.Visibility = Visibility.Collapsed; ask.Visibility = Visibility.Visible;
     }
 
     void Share()
@@ -1021,7 +1074,7 @@ class Ui
         if (Settings.Get("ok." + a.Id) != "1") // asked once per agent: what leaves this PC, and what the agent cannot do
         {
             bool ok = await Ask(L.F("consent.title", a.Label), L.F("consent.body", a.Label),
-                rows.Take(4).Select(r => Line(r, r.SizeText)).Concat(new[] { new[] { "...", "", "" } }), L.F("consent.ok", a.Label), "Primary", true);
+                rows.Take(4).Select(r => Line(r, r.SizeText)).Concat(new[] { new[] { "...", "", "" } }), L.F("consent.ok", a.Label), "Primary");
             if (!ok) return;
             Settings.Set("ok." + a.Id, "1");
         }
@@ -1073,24 +1126,19 @@ class Ui
         back.Tick += delegate { back.Stop(); b.Content = L.T(label); }; back.Start();
     }
 
-    // kind: "bin?" / "del?" ask before a clean, "bin!" / "del!" sum it up afterwards (pic = the slip to share), null is a plain question.
-    async Task<bool> Ask(string title, string body, IEnumerable<string[]> items, string okText, string okStyle, bool cancel, string kind = null, BitmapSource pic = null)
+    // kind "bin" / "del" asks before a clean; otherwise a plain question.
+    async Task<bool> Ask(string title, string body, IEnumerable<string[]> items, string okText, string okStyle, string kind = null)
     {
-        bool hero = kind != null, after = pic != null;
-        Get<UIElement>("DlgHero").Visibility = hero && !after ? Visibility.Visible : Visibility.Collapsed;
-        Get<UIElement>("DlgStar").Visibility = Get<UIElement>("DlgSlipBox").Visibility = after ? Visibility.Visible : Visibility.Collapsed;
-        Get<UIElement>("DlgBinRow").Visibility = kind == "bin!" ? Visibility.Visible : Visibility.Collapsed;
-        dlgTitle.Visibility = after ? Visibility.Collapsed : Visibility.Visible; // still set: the history and the tests read it
+        bool hero = kind != null;
+        Get<UIElement>("DlgHero").Visibility = hero ? Visibility.Visible : Visibility.Collapsed;
         dlgTitle.TextAlignment = hero ? TextAlignment.Center : TextAlignment.Left;
-        string tint = kind == "del?" ? "#FF5A52" : "#FFC233";
-        var icon = Get<TextBlock>("DlgIcon"); icon.Text = kind == "del?" ? "\uE7BA" : "\uE74D"; icon.Foreground = Palette.Hex(tint);
+        string tint = kind == "del" ? "#FF5A52" : "#FFC233";
+        var icon = Get<TextBlock>("DlgIcon"); icon.Text = kind == "del" ? "\uE7BA" : "\uE74D"; icon.Foreground = Palette.Hex(tint);
         Get<Border>("DlgIconBox").Background = Palette.Hex("#33" + tint.Substring(1));
-        slip = pic; Get<ImageBrush>("DlgSlip").ImageSource = pic; Get<ScrollViewer>("DlgScroll").MaxHeight = after ? 100 : 230;
-        Get<TextBlock>("DlgWhat").Text = hero ? L.T((after ? "done.what." : "clean.body.") + kind.Substring(0, 3)) : "";
+        Get<TextBlock>("DlgWhat").Text = hero ? L.T("clean.body." + kind) : "";
         dlgTitle.Text = title; dlgBody.Text = body; dlgList.ItemsSource = items.ToList(); dlgOk.Content = okText;
-        dlgCancel.Visibility = cancel ? Visibility.Visible : Visibility.Collapsed;
         dlgOk.Style = (Style)w.FindResource(okStyle);
-        bool was = main.IsEnabled; main.IsEnabled = false; overlay.Visibility = Visibility.Visible; (cancel ? dlgCancel : dlgOk).Focus();
+        bool was = main.IsEnabled; main.IsEnabled = false; overlay.Visibility = Visibility.Visible; dlgCancel.Focus();
         dlg = new TaskCompletionSource<bool>();
         bool ok = await dlg.Task;
         overlay.Visibility = Visibility.Collapsed; main.IsEnabled = was;
@@ -1362,7 +1410,7 @@ class Ui
       <Border x:Name='card' CornerRadius='18' Background='#15181E' BorderBrush='#22262F' BorderThickness='1' Padding='20,16' Margin='0,0,0,8'>
         <Grid>
           <Grid.ColumnDefinitions>
-            <ColumnDefinition Width='*'/><ColumnDefinition Width='Auto'/><ColumnDefinition Width='Auto'/><ColumnDefinition Width='Auto'/><ColumnDefinition Width='Auto'/>
+            <ColumnDefinition Width='*'/><ColumnDefinition Width='Auto'/><ColumnDefinition Width='Auto'/>
           </Grid.ColumnDefinitions>
           <StackPanel Margin='0,0,18,0'>
             <WrapPanel>
@@ -1388,17 +1436,31 @@ class Ui
             <TextBlock Text='{Binding SizeText}' FontSize='18' FontWeight='SemiBold' HorizontalAlignment='Right'/>
             <TextBlock Text='{Binding FilesText}' Foreground='#7C8492' FontSize='11.5' HorizontalAlignment='Right'/>
           </StackPanel>
-          <Button Grid.Column='2' Uid='ask' Style='{StaticResource IconBtn}' Tag='{Binding}' Content='&#xE897;' VerticalAlignment='Center' Margin='0,0,6,0'
+          <StackPanel x:Name='acts' Grid.Column='2' Orientation='Horizontal' VerticalAlignment='Center'>
+          <Button Uid='ask' Style='{StaticResource IconBtn}' Tag='{Binding}' Content='&#xE897;' VerticalAlignment='Center' Margin='0,0,6,0'
                   Visibility='{Binding AskVisibility}' ToolTip='[[row.ask.tip]]' AutomationProperties.Name='[[row.ask.tip]]'/>
-          <Button Grid.Column='3' Uid='open' Style='{StaticResource IconBtn}' Tag='{Binding}' Content='&#xE838;' VerticalAlignment='Center'
+          <Button Uid='open' Style='{StaticResource IconBtn}' Tag='{Binding}' Content='&#xE838;' VerticalAlignment='Center'
                   ToolTip='{Binding Folder}' AutomationProperties.Name='[[row.open.tip]]'/>
-          <ToggleButton Grid.Column='4' Style='{StaticResource Pick}' IsChecked='{Binding IsChecked, Mode=TwoWay}' VerticalAlignment='Center' Margin='10,0,0,0'
+          <ToggleButton Style='{StaticResource Pick}' IsChecked='{Binding IsChecked, Mode=TwoWay}' VerticalAlignment='Center' Margin='10,0,0,0'
                         AutomationProperties.Name='{Binding Name}'/>
+          </StackPanel>
+          <!-- while cleaning and after: where this item is -->
+          <TextBlock x:Name='state' Grid.Column='2' Text='{Binding StateText}' Foreground='{Binding StateBrush}' FontWeight='SemiBold' VerticalAlignment='Center' MinWidth='130' TextAlignment='Right' Visibility='Collapsed'/>
         </Grid>
       </Border>
       <DataTemplate.Triggers>
         <DataTrigger Binding='{Binding IsChecked}' Value='True'>
           <Setter TargetName='card' Property='BorderBrush' Value='#FF6A1A'/><Setter TargetName='card' Property='Background' Value='#1C1612'/>
+        </DataTrigger>
+        <DataTrigger Binding='{Binding Busy}' Value='True'>
+          <Setter TargetName='acts' Property='Visibility' Value='Collapsed'/><Setter TargetName='state' Property='Visibility' Value='Visible'/>
+          <Setter TargetName='card' Property='BorderBrush' Value='#22262F'/><Setter TargetName='card' Property='Background' Value='#15181E'/>
+        </DataTrigger>
+        <DataTrigger Binding='{Binding State}' Value='now'>
+          <Setter TargetName='card' Property='BorderBrush' Value='#FF6A1A'/><Setter TargetName='card' Property='Background' Value='#1C1612'/>
+        </DataTrigger>
+        <DataTrigger Binding='{Binding State}' Value='done'>
+          <Setter TargetName='card' Property='BorderBrush' Value='#1F3A2E'/><Setter TargetName='card' Property='Background' Value='#111D18'/>
         </DataTrigger>
       </DataTemplate.Triggers>
     </DataTemplate>
@@ -1408,7 +1470,7 @@ class Ui
     <Grid x:Name='Main'>
       <Grid.RowDefinitions><RowDefinition Height='Auto'/><RowDefinition Height='Auto'/><RowDefinition Height='Auto'/><RowDefinition Height='*'/></Grid.RowDefinitions>
 
-      <DockPanel MaxWidth='900' Margin='40,20,40,0' LastChildFill='False'>
+      <DockPanel x:Name='Top' MaxWidth='900' Margin='40,20,40,0' LastChildFill='False'>
         <TextBlock DockPanel.Dock='Left' Text='Who Ate My Disk?' FontSize='20' FontWeight='SemiBold' Foreground='#C9CED6' FontFamily='{StaticResource Display}' VerticalAlignment='Center'/>
         <Button x:Name='History' DockPanel.Dock='Right' Style='{StaticResource IconBtn}' Background='Transparent' Foreground='#8B93A1' Content='&#xE81C;' Margin='8,0,0,0' ToolTip='[[top.history.tip]]' AutomationProperties.Name='[[top.history.tip]]'/>
         <Button x:Name='Rescan' DockPanel.Dock='Right' Style='{StaticResource IconBtn}' Background='Transparent' Foreground='#8B93A1' Content='&#xE72C;' Margin='8,0,0,0' ToolTip='[[top.rescan.tip]]' AutomationProperties.Name='[[top.rescan.tip]]'/>
@@ -1481,7 +1543,7 @@ class Ui
       </Grid>
 
       <!-- Say what you want; narrow down by time and by tool -->
-      <Grid Grid.Row='2' MaxWidth='900' Margin='40,30,40,0'>
+      <Grid x:Name='Filters' Grid.Row='2' MaxWidth='900' Margin='40,30,40,0'>
         <Grid.RowDefinitions><RowDefinition Height='Auto'/><RowDefinition Height='Auto'/></Grid.RowDefinitions>
         <WrapPanel x:Name='Intents'>
           <RadioButton Style='{StaticResource Chip}' Content='[[intent.safe]]' Tag='safe'/>
@@ -1529,6 +1591,23 @@ class Ui
 
       <ScrollViewer x:Name='Scroll' Grid.Row='3' Margin='0,10,6,0' VerticalScrollBarVisibility='Auto' HorizontalScrollBarVisibility='Disabled' Focusable='False'>
         <StackPanel MaxWidth='900' Margin='40,0,34,200'>
+          <!-- after a clean: the one thing left to do, and where every file was written down -->
+          <StackPanel x:Name='DonePanel' Visibility='Collapsed' Margin='0,26,0,14'>
+            <Border x:Name='BinRow' Background='#221A10' BorderBrush='#4A3516' BorderThickness='1' CornerRadius='14' Padding='16,8,8,8' Margin='0,0,0,8'>
+              <DockPanel>
+                <Button x:Name='BinBtn' DockPanel.Dock='Right' Style='{StaticResource Btn}' Content='[[done.bin.open]]' Margin='12,0,0,0' VerticalAlignment='Center'/>
+                <TextBlock Text='&#xE74D;' FontFamily='{StaticResource Icons}' Foreground='#FFC233' VerticalAlignment='Center' Margin='0,1,10,0'/>
+                <TextBlock Text='[[done.body.bin]]' Foreground='#F2D9A6' TextWrapping='Wrap' VerticalAlignment='Center'/>
+              </DockPanel>
+            </Border>
+            <Border x:Name='LogRow' Background='#15181E' BorderBrush='#22262F' BorderThickness='1' CornerRadius='14' Padding='16,8,8,8'>
+              <DockPanel>
+                <Button x:Name='LogBtn' DockPanel.Dock='Right' Style='{StaticResource Btn}' Content='[[done.log.open]]' Margin='12,0,0,0' VerticalAlignment='Center'/>
+                <TextBlock Text='&#xE8A5;' FontFamily='{StaticResource Icons}' Foreground='{StaticResource Dim}' VerticalAlignment='Center' Margin='0,1,10,0'/>
+                <TextBlock x:Name='LogText' Foreground='#C9CED6' TextWrapping='Wrap' VerticalAlignment='Center'/>
+              </DockPanel>
+            </Border>
+          </StackPanel>
           <Border x:Name='SafeCard' CornerRadius='18' Padding='20,16' Margin='0,0,0,8' Background='#111D18' BorderBrush='#1F3A2E' BorderThickness='1'>
             <StackPanel>
               <Grid>
@@ -1570,6 +1649,8 @@ class Ui
               <TextBlock x:Name='Status' Foreground='#7C8492' FontSize='12' Margin='0,1,0,0'/>
             </StackPanel>
             <Button x:Name='CleanBtn' DockPanel.Dock='Right' Style='{StaticResource Primary}' Content='[[plan.clean]]' FontSize='15' Padding='30,12' IsEnabled='False'/>
+            <Button x:Name='AgainBtn' DockPanel.Dock='Right' Style='{StaticResource Primary}' Content='[[done.again]]' FontSize='15' Padding='30,12' Visibility='Collapsed'/>
+            <Button x:Name='SlipBtn' DockPanel.Dock='Right' Style='{StaticResource Btn}' Content='[[done.slip]]' Margin='0,0,10,0' VerticalAlignment='Center' Visibility='Collapsed'/>
             <CheckBox x:Name='Recycle' DockPanel.Dock='Right' Style='{StaticResource Switch}' IsChecked='True' VerticalAlignment='Center' Margin='0,0,20,0' Content='[[plan.recycle]]' ToolTip='[[plan.recycle.tip]]'/>
           </DockPanel>
           </StackPanel>
@@ -1579,7 +1660,37 @@ class Ui
     </Grid>
 
     <Grid x:Name='Overlay' Background='#C8000000' Visibility='Collapsed'>
-      <Border Background='#1A1D25' BorderBrush='{StaticResource Line}' BorderThickness='1' CornerRadius='22' Padding='30' Width='560'
+      <!-- after a clean: the slip, big enough to read, and the one thing to do with it -->
+      <Border x:Name='SlipCard' Visibility='Collapsed' Background='#1A1D25' BorderBrush='{StaticResource Line}' BorderThickness='1' CornerRadius='22' Padding='26' Width='760'
+              HorizontalAlignment='Center' VerticalAlignment='Center'>
+        <Grid>
+          <Grid.ColumnDefinitions><ColumnDefinition Width='Auto'/><ColumnDefinition Width='*'/></Grid.ColumnDefinitions>
+          <Border Width='336' Height='420' CornerRadius='16' BorderBrush='#2C303B' BorderThickness='1'>
+            <Border.Background><ImageBrush x:Name='DlgSlip' Stretch='UniformToFill' RenderOptions.BitmapScalingMode='HighQuality'/></Border.Background>
+          </Border>
+          <Button x:Name='SlipClose' Grid.Column='1' Style='{StaticResource IconBtn}' Background='Transparent' Foreground='#8B93A1' Content='&#xE711;' IsCancel='True'
+                  HorizontalAlignment='Right' VerticalAlignment='Top' Margin='0,-10,-10,0' ToolTip='[[dlg.close]]' AutomationProperties.Name='[[dlg.close]]'/>
+          <StackPanel Grid.Column='1' Margin='30,0,4,0' VerticalAlignment='Center'>
+            <StackPanel Orientation='Horizontal'>
+              <TextBlock Text='&#xE73E;' FontFamily='{StaticResource Icons}' Foreground='#3DDC97' FontSize='12' Margin='0,3,8,0'/>
+              <TextBlock Text='[[slip.kicker]]' Foreground='#3DDC97' FontWeight='SemiBold'/>
+            </StackPanel>
+            <TextBlock x:Name='SlipTitle' FontSize='26' FontWeight='SemiBold' TextWrapping='Wrap' FontFamily='{StaticResource Display}' Margin='0,6,0,0'/>
+            <TextBlock Text='[[slip.sub]]' Foreground='{StaticResource Dim}' TextWrapping='Wrap' LineHeight='21' Margin='0,10,0,20'/>
+            <Button x:Name='DlgCopy' Style='{StaticResource Primary}' Content='[[slip.copy]]' FontSize='15' Padding='16,13'/>
+            <Button x:Name='DlgSave' Style='{StaticResource Btn}' Content='[[slip.save]]' Padding='16,11' Margin='0,8,0,0'/>
+            <Border Height='1' Background='{StaticResource Line}' Margin='0,24,0,18'/>
+            <TextBlock Text='[[slip.star]]' Foreground='{StaticResource Dim}' TextWrapping='Wrap' LineHeight='21'/>
+            <Button x:Name='DlgStar' Style='{StaticResource Btn}' Foreground='#FFC233' FontWeight='SemiBold' HorizontalAlignment='Left' Margin='0,10,0,0'>
+              <StackPanel Orientation='Horizontal'>
+                <TextBlock Text='&#xE735;' FontFamily='{StaticResource Icons}' Margin='0,2,8,0'/>
+                <TextBlock Text='[[star.cta]]'/>
+              </StackPanel>
+            </Button>
+          </StackPanel>
+        </Grid>
+      </Border>
+      <Border x:Name='DlgCard' Background='#1A1D25' BorderBrush='{StaticResource Line}' BorderThickness='1' CornerRadius='22' Padding='30' Width='560'
               HorizontalAlignment='Center' VerticalAlignment='Center'>
         <StackPanel>
           <!-- before and after a clean: an icon that says which kind, and after it the amount as the headline -->
@@ -1588,29 +1699,11 @@ class Ui
               <TextBlock x:Name='DlgIcon' FontFamily='{StaticResource Icons}' FontSize='19' HorizontalAlignment='Center' VerticalAlignment='Center'/>
             </Border>
           </StackPanel>
-          <!-- after a clean: the slip, ready to post -->
-          <StackPanel x:Name='DlgSlipBox' Visibility='Collapsed'>
-            <Border Width='240' Height='300' CornerRadius='14' BorderBrush='#2C303B' BorderThickness='1' HorizontalAlignment='Center'>
-              <Border.Background><ImageBrush x:Name='DlgSlip' Stretch='UniformToFill'/></Border.Background>
-            </Border>
-            <StackPanel Orientation='Horizontal' HorizontalAlignment='Center' Margin='0,12,0,6'>
-              <Button x:Name='DlgCopy' Style='{StaticResource Btn}' Content='[[slip.copy]]' MinWidth='150'/>
-              <Button x:Name='DlgSave' Style='{StaticResource Btn}' Content='[[slip.save]]' MinWidth='150' Margin='10,0,0,0'/>
-            </StackPanel>
-          </StackPanel>
           <TextBlock x:Name='DlgTitle' FontSize='22' FontWeight='SemiBold' TextWrapping='Wrap' FontFamily='{StaticResource Display}'/>
           <TextBlock x:Name='DlgWhat' FontSize='14.5' Foreground='#C9CED6' TextWrapping='Wrap' TextAlignment='Center' Margin='0,4,0,0'/>
-          <!-- the one thing left to do, with the button that does it -->
-          <Border x:Name='DlgBinRow' Visibility='Collapsed' Background='#221A10' BorderBrush='#4A3516' BorderThickness='1' CornerRadius='12' Padding='14,8,8,8' Margin='0,16,0,0'>
-            <DockPanel>
-              <Button x:Name='DlgBin' DockPanel.Dock='Right' Style='{StaticResource Btn}' Content='[[done.bin.open]]' Margin='12,0,0,0' VerticalAlignment='Center'/>
-              <TextBlock Text='&#xE74D;' FontFamily='{StaticResource Icons}' Foreground='#FFC233' VerticalAlignment='Center' Margin='0,1,10,0'/>
-              <TextBlock Text='[[done.body.bin]]' Foreground='#F2D9A6' TextWrapping='Wrap' VerticalAlignment='Center'/>
-            </DockPanel>
-          </Border>
           <TextBlock x:Name='DlgBody' Foreground='{StaticResource Dim}' TextWrapping='Wrap' Margin='0,12,0,12' LineHeight='21'/>
           <Border Background='#111318' CornerRadius='12' Padding='16,8'>
-            <ScrollViewer x:Name='DlgScroll' MaxHeight='230' VerticalScrollBarVisibility='Auto'>
+            <ScrollViewer MaxHeight='230' VerticalScrollBarVisibility='Auto'>
               <ItemsControl x:Name='DlgList'>
                 <ItemsControl.ItemTemplate><DataTemplate>
                   <DockPanel Margin='0,5'>
@@ -1628,13 +1721,6 @@ class Ui
               </ItemsControl>
             </ScrollViewer>
           </Border>
-          <!-- shown after a clean: the moment the app has just been useful -->
-          <Button x:Name='DlgStar' Style='{StaticResource Ghost}' Visibility='Collapsed' HorizontalAlignment='Left' Margin='-8,14,0,-46'>
-            <StackPanel Orientation='Horizontal'>
-              <TextBlock Text='&#xE735;' FontFamily='{StaticResource Icons}' Foreground='#FFC233' Margin='0,2,10,0'/>
-              <TextBlock Text='[[star.cta]]'/>
-            </StackPanel>
-          </Button>
           <StackPanel Orientation='Horizontal' HorizontalAlignment='Right' Margin='0,22,0,0'>
             <Button x:Name='DlgCancel' Style='{StaticResource Btn}' Content='[[dlg.cancel]]' IsCancel='True'/>
             <Button x:Name='DlgOk' Style='{StaticResource Danger}' Content='' Margin='10,0,0,0'/>
@@ -1905,7 +1991,7 @@ static class Bill
 
 static class Program
 {
-    public const string Version = "0.1.1";
+    public const string Version = "0.1.2";
     [STAThread]
     static int Main(string[] args)
     {

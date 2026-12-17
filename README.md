@@ -65,13 +65,17 @@ Before anything is deleted you see the full list, with the risky ones first. The
 
 ### You see it working, then you get a slip
 
-While it cleans, a bar fills, the count goes up ("Cleaned 1,200 of 2,409 files") and each finished item fades out of the list. Folders that are cleared whole go to the Recycle Bin in one move, so big caches take seconds, not minutes.
+Once you confirm, the window shows only what you picked. Each item says where it is: **Waiting**, **Cleaning...**, **Cleaned ✓**, or how many files were skipped because something is using them. A bar fills and a file count goes up, also during one very large item.
 
-When it is done you get a slip: what you took back, per app. **Copy picture** or **Save picture** and post it. If things went to the Recycle Bin, the summary reminds you to empty it and has a button that opens it.
+![Only the picked items, each with its state](assets/screens/cleaning.png)
+
+When it is done you get a slip: what you took back, per app. **Copy picture** or **Save picture** and post it.
 
 | | |
 |---|---|
-| ![The summary after a clean, with the slip and its copy and save buttons](assets/screens/done.png) | <img src="assets/slip.png" width="300" alt="The slip: I took back 124.0 MB from my AI tools"> |
+| ![The slip after a clean, with copy and save](assets/screens/done.png) | <img src="assets/slip.png" width="300" alt="The slip: I took back 124.0 MB from my AI tools"> |
+
+After that the result stays on screen. If things went to the Recycle Bin, it reminds you to empty it and has a button that opens it. **Every file is written down**: each clean gets its own log in `%LOCALAPPDATA%\WhoAteMyDisk\logs`, the window shows the path, and a button opens it. The disk is read again only when you press **Scan again**.
 
 ### Filter by tool and by age
 
@@ -177,7 +181,7 @@ WhoAteMyDisk.exe --bill bill.png     look only, write the shareable picture
 dotnet test tests/WhoAteMyDisk.Tests
 ```
 
-Needs the [.NET SDK](https://dotnet.microsoft.com/download). 41 tests cover every line and every branch of the app (100%), including the real window, driven the way a person would use it. They run inside a throwaway folder: home, AppData, temp, settings, `PATH` and the WSL list all point there, and the run stops before it starts if any place the app looks is outside it. Fake `claude`, `codex`, `gemini` and `opencode` programs stand in for the real ones. The window opens off-screen, the test files the clean tests send to the Recycle Bin are taken out of it afterwards, and the clipboard is put back after the share test.
+Needs the [.NET SDK](https://dotnet.microsoft.com/download). 42 tests cover every line and every branch of the app (100%), including the real window, driven the way a person would use it. They run inside a throwaway folder: home, AppData, temp, settings, `PATH` and the WSL list all point there, and the run stops before it starts if any place the app looks is outside it. Fake `claude`, `codex`, `gemini` and `opencode` programs stand in for the real ones. The window opens off-screen, the test files the clean tests send to the Recycle Bin are taken out of it afterwards, and the clipboard is put back after the share test.
 
 They check what matters most: only junk is picked for you, memory and junction targets are never touched, a file changed after the scan is left alone, a file in use is reported, nothing is deleted without the dialog, no file path reaches a helper, and every text exists in every language.
 

@@ -127,6 +127,28 @@ public class CoreTests
     }
 
     [TestMethod]
+    public void Recycle_splits_a_huge_folder_so_progress_keeps_moving()
+    {
+        int big = Core.Big, loose = Core.Loose, batch = Core.Batch;
+        try
+        {
+            Core.Big = 4; Core.Loose = 2; Core.Batch = 2;
+            var files = new List<string>();
+            foreach (string f in new[] { @"big\a\1", @"big\a\2", @"big\a\3", @"big\b\1", @"big\b\2", @"big\b\3", @"big\c\1", @"big\c\2", @"big\own",
+                                         @"flat\1", @"flat\2", @"flat\3", @"flat\4", @"flat\5", @"flat\6", @"part\p1" }) files.Add(Sandbox.Write(Path.Combine(t, f), 10));
+            string kept = Sandbox.Write(Path.Combine(t, @"part\keep"), 10);
+            var steps = new List<int>();
+            long[] r = Core.Clean(new List<string> { t }, Skip, files.Select(Info).ToList(), true, false, steps.Add);
+            Assert.AreEqual(160, r[0]); Assert.AreEqual(0, r[1]);
+            // big (9 files) goes as a, b, c and its one loose file; flat (6 loose files) is quicker as one move
+            CollectionAssert.AreEqual(new[] { 6, 8, 2 }, steps, string.Join(",", steps));
+            Assert.IsFalse(Directory.Exists(Path.Combine(t, "big")) || Directory.Exists(Path.Combine(t, "flat")), "the emptied shells are removed");
+            Assert.IsTrue(File.Exists(kept));
+        }
+        finally { Core.Big = big; Core.Loose = loose; Core.Batch = batch; }
+    }
+
+    [TestMethod]
     public void Wildcard_roots_are_removed_once_empty_but_kept_while_they_hold_skipped_things()
     {
         Sandbox.Write(Path.Combine(root, @"git-1\a")); Sandbox.Write(Path.Combine(root, @"git-2\b")); Sandbox.Write(Path.Combine(root, @"git-2\memory\k"));

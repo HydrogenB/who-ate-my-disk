@@ -30,6 +30,7 @@ public class UiTests
     static bool Idle() { return On(() => E<FrameworkElement>("Main").IsEnabled && E<UIElement>("Busy").Visibility != Visibility.Visible && E<UIElement>("Overlay").Visibility != Visibility.Visible); }
     static void WaitIdle() { Sandbox.WaitFor(Idle, "the window to be ready"); }
     static void WaitDialog(string title) { Sandbox.WaitFor(() => Vis("Overlay") == Visibility.Visible && Text("DlgTitle") == title, "dialog: " + title + " (now: " + Text("DlgTitle") + ")"); }
+    static void WaitSlip(string title) { Sandbox.WaitFor(() => Vis("Overlay") == Visibility.Visible && Vis("SlipCard") == Visibility.Visible && Text("SlipTitle").StartsWith(title), "the slip: " + title); }
     static List<RowVM> Rows(string list) { return On(() => ((IEnumerable<RowVM>)E<ItemsControl>(list).ItemsSource ?? new RowVM[0]).ToList()); }
     static List<RowVM> AllRows { get { return Rows("SafeList").Concat(Rows("ReviewList")).ToList(); } }
     static RowVM RowOf(string file) { return AllRows.Single(r => r.Row.Files.Any(f => f.FullName == file)); }
@@ -174,11 +175,10 @@ public class UiTests
         Assert.IsTrue(File.Exists(Fixture.Junk), "cancel keeps everything");
 
         Click("CleanBtn"); WaitDialog(title); Click("DlgOk");
-        WaitDialog(L.F("done.title.bin", Human(junk)));
-        Assert.AreEqual(Visibility.Visible, Vis("DlgStar"));
+        WaitSlip(L.F("done.title.bin", Human(junk)));
         Click("DlgStar"); Assert.AreEqual("https://" + Bill.RepoUrl, Sandbox.Launched.Last());
-        Assert.AreEqual(L.T("done.what.bin"), Text("DlgWhat"));
-        Assert.AreEqual(Visibility.Collapsed, Vis("DlgTitle"), "the slip is the headline");
+        Assert.AreEqual(Visibility.Collapsed, Vis("DlgCard"), "this window is only the slip");
+        Assert.IsTrue(On(() => E<Button>("DlgCopy").IsFocused), "copy is the one thing to do here");
         // the slip: copy and save say that they worked, then go back to their label
         Func<string, string> label = n => On(() => (string)E<Button>(n).Content);
         string slipFile = Path.Combine(Sandbox.Pictures, "who-ate-my-disk-slip.png");
@@ -192,11 +192,26 @@ public class UiTests
         string pics = Ui.PicturesDir;
         try { Ui.PicturesDir = Path.Combine(Sandbox.Root, "no-such-folder"); Click("DlgSave"); Assert.AreEqual(L.T("slip.failed"), label("DlgSave")); }
         finally { Ui.PicturesDir = pics; }
-        Click("DlgBin"); Assert.AreEqual("shell:RecycleBinFolder", Sandbox.Launched.Last());
         WaitSayStart("say.burp");
-        Assert.IsTrue(AllRows.Any(r => r.IsSafe), "the summary shows before the disk is read again");
-        Click("DlgOk"); WaitIdle();
-        Assert.IsFalse(AllRows.Any(r => r.IsSafe), "closing it reads the disk again");
+        Click("SlipClose"); WaitIdle();
+        Assert.AreEqual(Visibility.Visible, Vis("DlgCard")); Assert.AreEqual(Visibility.Collapsed, Vis("SlipCard"));
+        // what was done stays: only the picked things, each one cleaned, and nothing to pick from
+        Assert.AreEqual(junk.Count, AllRows.Count); Assert.IsTrue(AllRows.All(r => junk.Contains(r) && r.State == "done" && r.StateText == L.T("state.done")));
+        Assert.AreEqual(L.F("done.title.bin", Human(junk)), Text("PlanText")); Assert.AreEqual("", Text("Status"));
+        Assert.AreEqual(Visibility.Collapsed, Vis("Filters")); Assert.AreEqual(Visibility.Collapsed, Vis("CleanBtn")); Assert.AreEqual(Visibility.Visible, Vis("DonePanel"));
+        Click("BinBtn"); Assert.AreEqual("shell:RecycleBinFolder", Sandbox.Launched.Last());
+        // every file is written down, and the window says where
+        Click("LogBtn"); string fileLog = Sandbox.Launched.Last();
+        StringAssert.Contains(Text("LogText"), fileLog); StringAssert.StartsWith(fileLog, Path.Combine(Settings.Dir, "logs"));
+        string[] written = File.ReadAllLines(fileLog);
+        Assert.IsTrue(written.Any(l => l.Contains(L.T("log.bin")) && l.EndsWith(Fixture.Junk)), "a file that went to the bin");
+        Assert.IsTrue(written.Any(l => l.Contains(L.T("log.del")) && l.EndsWith(Fixture.CursorCache)), "WSL has no bin: deleted");
+        StringAssert.Contains(File.ReadAllText(log), fileLog);
+        Click("SlipBtn"); WaitSlip(L.F("done.title.bin", Human(junk))); Click("SlipClose"); WaitIdle();
+        Assert.AreEqual(junk.Count, AllRows.Count, "closing the slip reads nothing again");
+        Click("AgainBtn"); WaitIdle();
+        Assert.IsFalse(AllRows.Any(r => r.IsSafe), "scanning again starts over");
+        Assert.AreEqual(Visibility.Visible, Vis("Filters")); Assert.AreEqual(Visibility.Visible, Vis("CleanBtn")); Assert.AreEqual(Visibility.Collapsed, Vis("DonePanel"));
 
         Assert.IsFalse(File.Exists(Fixture.Junk) || File.Exists(Fixture.CursorCache));
         Assert.IsTrue(File.Exists(Fixture.Chat) && File.Exists(Fixture.Memory) && File.Exists(Fixture.Vm) && File.Exists(Fixture.Npm));
@@ -228,13 +243,15 @@ public class UiTests
                 StringAssert.StartsWith(Text("DlgBody"), L.F("clean.body.mine", mine));
                 Assert.IsTrue(On(() => ((IEnumerable<string[]>)E<ItemsControl>("DlgList").ItemsSource).First()[2].StartsWith("\u26A0")), "the irreplaceable ones come first, marked");
                 Click("DlgOk");
-                Sandbox.WaitFor(() => Vis("Overlay") == Visibility.Visible && Text("DlgTitle").StartsWith(L.T("done.title.del").Split('{')[0]), "the done dialog");
+                WaitSlip(L.T("done.title.del").Split('{')[0]);
             }
-            List<string> lines = On(() => ((IEnumerable<string[]>)E<ItemsControl>("DlgList").ItemsSource).Select(l => string.Join("   ", l)).ToList());
-            StringAssert.Contains(Text("DlgBody"), L.F("done.body.failed", "2")); // the file in use + the item that failed
-            string git = lines.Single(l => l.Contains(L.T("n.dl")));
-            Assert.IsFalse(git.Contains(L.T("done.skipped").Split('{')[0]), "a file that vanished is not a failure: " + git);
-            Click("DlgOk"); WaitIdle();
+            Click("SlipClose"); WaitIdle();
+            Assert.AreEqual(L.F("done.body.failed", "2"), Text("Status")); // the file in use + the item that failed
+            Assert.AreEqual("done", AllRows.Single(r => r.Name.Contains(L.T("n.dl"))).State, "a file that vanished is not a failure");
+            RowVM vm = AllRows.Single(r => r.Row.Files.Any(f => f.FullName == Fixture.Vm));
+            Assert.AreEqual("skip", vm.State); Assert.AreEqual(L.F("done.skipped", "1"), vm.StateText);
+            Assert.AreEqual(Visibility.Collapsed, Vis("BinRow"), "nothing went to the bin");
+            Assert.AreEqual(Visibility.Collapsed, Vis("LogRow"), "the log could not be written, so none is promised");
 
             Assert.IsFalse(File.Exists(Fixture.Chat) || File.Exists(Fixture.Git2) || File.Exists(Fixture.Junk) || File.Exists(Fixture.Npm));
             Assert.IsTrue(File.Exists(Fixture.CodexChat), "changed after the scan, so not old any more");
