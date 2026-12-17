@@ -2,7 +2,7 @@
 
 A small Windows app that shows what **Claude** (Claude Code, Claude Desktop) and **Codex / ChatGPT** left on your disk, explains each item in plain words, and deletes only what you approve.
 
-One `.exe`, about 50 KB. No installer, no runtime to download, no network access.
+One `.exe`, about 100 KB. No installer, no runtime to download, no network access.
 
 ## Who it is for
 
