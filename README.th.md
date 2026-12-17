@@ -49,7 +49,7 @@
 Windows SmartScreen อาจเตือนเพราะไฟล์ยังไม่ได้เซ็นรับรอง: กด *More info → Run anyway* หรือ [build เอง](#build-เอง)ด้วยคำสั่งเดียว
 ปิดแอป AI ก่อนล้าง ไฟล์ที่แอปกำลังใช้อยู่จะถูกข้ามและแจ้งให้ทราบ
 
-<p align="center"><a href="https://github.com/HydrogenB/who-ate-my-disk"><img src="assets/star.gif" width="480" alt="กดดาวให้บน GitHub"></a></p>
+<p align="center"><a href="https://github.com/HydrogenB/who-ate-my-disk"><img src="assets/star.gif" width="480" alt="กดดาวให้บน GitHub"></a><br><a href="https://github.com/HydrogenB/who-ate-my-disk"><img src="assets/button-star-th.svg" width="196" alt="กดดาวบน GitHub"></a></p>
 
 ## สิ่งที่ได้
 
@@ -171,7 +171,7 @@ dotnet test tests/WhoAteMyDisk.Tests
 
 แจ้งปัญหา เสนอที่ที่ควรดูเพิ่ม หรือช่วยแปลได้ที่ [Issues](https://github.com/HydrogenB/who-ate-my-disk/issues) ขอให้รักษากฎข้อเดียวที่ทำให้โปรแกรมนี้ไว้ใจได้: **ไม่ลบสิ่งที่ผู้ใช้ยังไม่ได้เห็นและอนุมัติ**
 
-<p align="center"><a href="https://github.com/HydrogenB/who-ate-my-disk"><img src="assets/star.gif" width="480" alt="กดดาวให้บน GitHub"></a></p>
+<p align="center"><a href="https://github.com/HydrogenB/who-ate-my-disk"><img src="assets/star.gif" width="480" alt="กดดาวให้บน GitHub"></a><br><a href="https://github.com/HydrogenB/who-ate-my-disk"><img src="assets/button-star-th.svg" width="196" alt="กดดาวบน GitHub"></a></p>
 
 ถ้าโปรแกรมนี้ช่วยให้ได้พื้นที่คืน กดดาวให้หน่อย จะช่วยให้คนอื่นหาเจอ
 

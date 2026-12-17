@@ -49,7 +49,7 @@ You build things with AI for a few weeks. One day Windows says the disk is full.
 Windows SmartScreen may warn because the file is not signed: *More info → Run anyway*, or [build it yourself](#build-it-yourself) in one command.
 Close your AI apps before cleaning. Files they are using are skipped and reported.
 
-<p align="center"><a href="https://github.com/HydrogenB/who-ate-my-disk"><img src="assets/star.gif" width="480" alt="Give it a star on GitHub"></a></p>
+<p align="center"><a href="https://github.com/HydrogenB/who-ate-my-disk"><img src="assets/star.gif" width="480" alt="Give it a star on GitHub"></a><br><a href="https://github.com/HydrogenB/who-ate-my-disk"><img src="assets/button-star.svg" width="176" alt="Star on GitHub"></a></p>
 
 ## What you get
 
@@ -215,7 +215,7 @@ No. See [Safety and privacy](#safety-and-privacy).
 
 Bug reports, new places to look and translations are welcome. Please keep the rule that makes this app trustworthy: **it never deletes what the user has not seen and approved.**
 
-<p align="center"><a href="https://github.com/HydrogenB/who-ate-my-disk"><img src="assets/star.gif" width="480" alt="Give it a star on GitHub"></a></p>
+<p align="center"><a href="https://github.com/HydrogenB/who-ate-my-disk"><img src="assets/star.gif" width="480" alt="Give it a star on GitHub"></a><br><a href="https://github.com/HydrogenB/who-ate-my-disk"><img src="assets/button-star.svg" width="176" alt="Star on GitHub"></a></p>
 
 If this gave you disk space back, a star helps other people find it.
 
