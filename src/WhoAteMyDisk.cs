@@ -529,7 +529,7 @@ class Ui
     {
         // [[key]] in the markup is replaced by the text of the current language.
         w = (Window)XamlReader.Parse(Regex.Replace(Xaml, @"\[\[([\w.]+)\]\]", m => SecurityElement.Escape(L.T(m.Groups[1].Value))));
-        w.Icon = Bill.Mascot();
+        w.Icon = Bill.Icon();
         main = Get<FrameworkElement>("Main"); overlay = Get<FrameworkElement>("Overlay"); busy = Get<ProgressBar>("Busy"); mascotBox = Get<FrameworkElement>("MascotBox");
         safeCard = Get<FrameworkElement>("SafeCard"); composer = Get<FrameworkElement>("Composer"); askHint = Get<FrameworkElement>("AskHint");
         intents = Get<Panel>("Intents"); legend = Get<Panel>("Legend"); ageList = Get<Panel>("AgeList"); toolList = Get<Panel>("ToolList"); agentBar = Get<Panel>("Agents");
@@ -1277,82 +1277,7 @@ class Ui
           <Ellipse.Fill><RadialGradientBrush><GradientStop Color='#4DFF6A1A' Offset='0'/><GradientStop Color='#00FF6A1A' Offset='1'/></RadialGradientBrush></Ellipse.Fill>
         </Ellipse>
         <Viewbox x:Name='MascotBox' Width='176' Height='176' HorizontalAlignment='Left' AutomationProperties.Name='Mascot'>
-          <Canvas Width='512' Height='512'>
-            <Canvas x:Name='MRoot' Width='512' Height='512' RenderTransformOrigin='0.5,0.5'>
-              <Canvas.RenderTransform><TransformGroup>
-                <ScaleTransform x:Name='MS'/><RotateTransform x:Name='MR' Angle='-6'/><TranslateTransform x:Name='MT'/>
-              </TransformGroup></Canvas.RenderTransform>
-              <Canvas x:Name='MCrumbs' Width='512' Height='512'>
-                <Canvas.RenderTransform><TransformGroup><RotateTransform x:Name='MCR' CenterX='420' CenterY='105'/><TranslateTransform x:Name='MCT'/></TransformGroup></Canvas.RenderTransform>
-                <Rectangle Canvas.Left='376' Canvas.Top='48' Width='62' Height='62' RadiusX='18' RadiusY='18' Fill='#FF4B00' Stroke='#11111F' StrokeThickness='12' RenderTransformOrigin='0.5,0.5'>
-                  <Rectangle.RenderTransform><RotateTransform Angle='-12'/></Rectangle.RenderTransform>
-                </Rectangle>
-                <Rectangle Canvas.Left='419' Canvas.Top='117' Width='44' Height='44' RadiusX='14' RadiusY='14' Fill='#FF4B00' Stroke='#11111F' StrokeThickness='10' RenderTransformOrigin='0.5,0.5'>
-                  <Rectangle.RenderTransform><RotateTransform Angle='14'/></Rectangle.RenderTransform>
-                </Rectangle>
-              </Canvas>
-              <Canvas x:Name='MBody' Width='512' Height='512' RenderTransformOrigin='0.5,0.85'>
-                <Canvas.RenderTransform><ScaleTransform x:Name='MBS'/></Canvas.RenderTransform>
-                <Path x:Name='MBodyPath' Fill='#FF4B00' Stroke='#11111F' StrokeThickness='18' StrokeLineJoin='Round'
-                      Data='M 122 86 L 292 86 C 278 124, 304 162, 342 152 C 340 184, 368 206, 398 198 L 398 398 C 398 426, 376 448, 348 448 L 122 448 C 94 448, 72 426, 72 398 L 72 136 C 72 108, 94 86, 122 86 Z'/>
-                <Rectangle Canvas.Left='107' Canvas.Top='189' Width='256' Height='172' RadiusX='41' RadiusY='41' Fill='#FFF6E0' Stroke='#11111F' StrokeThickness='14'/>
-                <!-- eyes: MES blinks, MET sweeps while scanning, MEG follows the mouse -->
-                <Canvas x:Name='MEyes' Width='512' Height='512'>
-                  <Canvas.RenderTransform><TransformGroup>
-                    <ScaleTransform x:Name='MES' CenterX='235' CenterY='264'/><TranslateTransform x:Name='MET'/><TranslateTransform x:Name='MEG'/>
-                  </TransformGroup></Canvas.RenderTransform>
-                  <Canvas x:Name='MEyesOpen'>
-                    <Ellipse Canvas.Left='166' Canvas.Top='228' Width='52' Height='72' Fill='#11111F'/>
-                    <Ellipse Canvas.Left='252' Canvas.Top='228' Width='52' Height='72' Fill='#11111F'/>
-                    <Canvas>
-                      <Canvas.RenderTransform><TranslateTransform x:Name='MGT'/></Canvas.RenderTransform>
-                      <Ellipse Canvas.Left='190' Canvas.Top='240' Width='20' Height='20' Fill='#FFF6E0'/>
-                      <Ellipse Canvas.Left='276' Canvas.Top='240' Width='20' Height='20' Fill='#FFF6E0'/>
-                    </Canvas>
-                  </Canvas>
-                  <Canvas x:Name='MEyesSquint' Visibility='Collapsed'>
-                    <Rectangle Canvas.Left='166' Canvas.Top='252' Width='52' Height='26' RadiusX='13' RadiusY='13' Fill='#11111F'/>
-                    <Rectangle Canvas.Left='252' Canvas.Top='252' Width='52' Height='26' RadiusX='13' RadiusY='13' Fill='#11111F'/>
-                    <Ellipse Canvas.Left='195' Canvas.Top='260' Width='10' Height='10' Fill='#FFF6E0'/>
-                    <Ellipse Canvas.Left='281' Canvas.Top='260' Width='10' Height='10' Fill='#FFF6E0'/>
-                  </Canvas>
-                  <Canvas x:Name='MEyesWide' Visibility='Collapsed'>
-                    <Ellipse Canvas.Left='162' Canvas.Top='220' Width='60' Height='84' Fill='#11111F'/>
-                    <Ellipse Canvas.Left='193' Canvas.Top='231' Width='22' Height='22' Fill='#FFF6E0'/>
-                    <Ellipse Canvas.Left='248' Canvas.Top='220' Width='60' Height='84' Fill='#11111F'/>
-                    <Ellipse Canvas.Left='279' Canvas.Top='231' Width='22' Height='22' Fill='#FFF6E0'/>
-                  </Canvas>
-                  <Canvas x:Name='MEyesHappy' Visibility='Collapsed'>
-                    <Path Data='M 168 272 Q 192 238 216 272' Stroke='#11111F' StrokeThickness='14' StrokeStartLineCap='Round' StrokeEndLineCap='Round'/>
-                    <Path Data='M 254 272 Q 278 238 302 272' Stroke='#11111F' StrokeThickness='14' StrokeStartLineCap='Round' StrokeEndLineCap='Round'/>
-                  </Canvas>
-                  <Canvas x:Name='MEyesErr' Visibility='Collapsed'>
-                    <Path Data='M 176 248 L 208 280 M 208 248 L 176 280' Stroke='#11111F' StrokeThickness='14' StrokeStartLineCap='Round' StrokeEndLineCap='Round'/>
-                    <Path Data='M 262 248 L 294 280 M 294 248 L 262 280' Stroke='#11111F' StrokeThickness='14' StrokeStartLineCap='Round' StrokeEndLineCap='Round'/>
-                  </Canvas>
-                </Canvas>
-                <!-- mouths: one shows at a time -->
-                <Path x:Name='MouthIdle' Data='M 218 316 Q 235 330 252 316' Stroke='#11111F' StrokeThickness='11' StrokeStartLineCap='Round' StrokeEndLineCap='Round'/>
-                <Path x:Name='MouthFlat' Visibility='Collapsed' Data='M 217 320 L 253 320' Stroke='#11111F' StrokeThickness='11' StrokeStartLineCap='Round' StrokeEndLineCap='Round'/>
-                <Ellipse x:Name='MouthO' Visibility='Collapsed' Canvas.Left='215.5' Canvas.Top='294.5' Width='39' Height='47' Stroke='#11111F' StrokeThickness='11' RenderTransformOrigin='0.5,0.5'>
-                  <Ellipse.RenderTransform><ScaleTransform x:Name='MOS'/></Ellipse.RenderTransform>
-                </Ellipse>
-                <Path x:Name='MouthSmile' Visibility='Collapsed' Data='M 208 308 Q 235 340 262 308' Stroke='#11111F' StrokeThickness='11' StrokeStartLineCap='Round' StrokeEndLineCap='Round'/>
-                <Path x:Name='MouthWobble' Visibility='Collapsed' Data='M 196 320 Q 209 304 222 320 T 248 320 T 274 320' Stroke='#11111F' StrokeThickness='11' StrokeStartLineCap='Round' StrokeEndLineCap='Round'>
-                  <Path.RenderTransform><TransformGroup><ScaleTransform x:Name='MWS' CenterX='235' CenterY='320'/><TranslateTransform x:Name='MWT'/></TransformGroup></Path.RenderTransform>
-                </Path>
-                <Canvas x:Name='MPins' Width='512' Height='512'>
-                  <Rectangle Canvas.Left='127' Canvas.Top='383' Width='216' Height='70' RadiusX='23' RadiusY='23' Fill='#11111F'/>
-                  <Rectangle x:Name='P1' Canvas.Left='148' Canvas.Top='402' Width='20' Height='36' RadiusX='5' RadiusY='5' Fill='#FFB800'/>
-                  <Rectangle x:Name='P2' Canvas.Left='179' Canvas.Top='402' Width='20' Height='36' RadiusX='5' RadiusY='5' Fill='#FFB800'/>
-                  <Rectangle x:Name='P3' Canvas.Left='210' Canvas.Top='402' Width='20' Height='36' RadiusX='5' RadiusY='5' Fill='#FFB800'/>
-                  <Rectangle x:Name='P4' Canvas.Left='241' Canvas.Top='402' Width='20' Height='36' RadiusX='5' RadiusY='5' Fill='#FFB800'/>
-                  <Rectangle x:Name='P5' Canvas.Left='272' Canvas.Top='402' Width='20' Height='36' RadiusX='5' RadiusY='5' Fill='#FFB800'/>
-                  <Rectangle x:Name='P6' Canvas.Left='303' Canvas.Top='402' Width='20' Height='36' RadiusX='5' RadiusY='5' Fill='#FFB800'/>
-                </Canvas>
-              </Canvas>
-            </Canvas>
-          </Canvas>
+" + Mascot.Xaml + @"
         </Viewbox>
         <StackPanel Grid.Column='1' VerticalAlignment='Center'>
           <Border Background='#15181E' CornerRadius='4,16,16,16' Padding='16,10' HorizontalAlignment='Left' MinHeight='42'>
@@ -1531,35 +1456,126 @@ class Ui
 </Window>";
 }
 
+// The mascot as vector layers, shared by the window and the bill picture.
+static class Mascot
+{
+    public const string Xaml = @"
+          <Canvas Width='512' Height='512'>
+            <Canvas x:Name='MRoot' Width='512' Height='512' RenderTransformOrigin='0.5,0.5'>
+              <Canvas.RenderTransform><TransformGroup>
+                <ScaleTransform x:Name='MS'/><RotateTransform x:Name='MR' Angle='-6'/><TranslateTransform x:Name='MT'/>
+              </TransformGroup></Canvas.RenderTransform>
+              <Canvas x:Name='MCrumbs' Width='512' Height='512'>
+                <Canvas.RenderTransform><TransformGroup><RotateTransform x:Name='MCR' CenterX='420' CenterY='105'/><TranslateTransform x:Name='MCT'/></TransformGroup></Canvas.RenderTransform>
+                <Rectangle Canvas.Left='376' Canvas.Top='48' Width='62' Height='62' RadiusX='18' RadiusY='18' Fill='#FF4B00' Stroke='#11111F' StrokeThickness='12' RenderTransformOrigin='0.5,0.5'>
+                  <Rectangle.RenderTransform><RotateTransform Angle='-12'/></Rectangle.RenderTransform>
+                </Rectangle>
+                <Rectangle Canvas.Left='419' Canvas.Top='117' Width='44' Height='44' RadiusX='14' RadiusY='14' Fill='#FF4B00' Stroke='#11111F' StrokeThickness='10' RenderTransformOrigin='0.5,0.5'>
+                  <Rectangle.RenderTransform><RotateTransform Angle='14'/></Rectangle.RenderTransform>
+                </Rectangle>
+              </Canvas>
+              <Canvas x:Name='MBody' Width='512' Height='512' RenderTransformOrigin='0.5,0.85'>
+                <Canvas.RenderTransform><ScaleTransform x:Name='MBS'/></Canvas.RenderTransform>
+                <Path x:Name='MBodyPath' Fill='#FF4B00' Stroke='#11111F' StrokeThickness='18' StrokeLineJoin='Round'
+                      Data='M 122 86 L 292 86 C 278 124, 304 162, 342 152 C 340 184, 368 206, 398 198 L 398 398 C 398 426, 376 448, 348 448 L 122 448 C 94 448, 72 426, 72 398 L 72 136 C 72 108, 94 86, 122 86 Z'/>
+                <Rectangle Canvas.Left='107' Canvas.Top='189' Width='256' Height='172' RadiusX='41' RadiusY='41' Fill='#FFF6E0' Stroke='#11111F' StrokeThickness='14'/>
+                <!-- eyes: MES blinks, MET sweeps while scanning, MEG follows the mouse -->
+                <Canvas x:Name='MEyes' Width='512' Height='512'>
+                  <Canvas.RenderTransform><TransformGroup>
+                    <ScaleTransform x:Name='MES' CenterX='235' CenterY='264'/><TranslateTransform x:Name='MET'/><TranslateTransform x:Name='MEG'/>
+                  </TransformGroup></Canvas.RenderTransform>
+                  <Canvas x:Name='MEyesOpen'>
+                    <Ellipse Canvas.Left='166' Canvas.Top='228' Width='52' Height='72' Fill='#11111F'/>
+                    <Ellipse Canvas.Left='252' Canvas.Top='228' Width='52' Height='72' Fill='#11111F'/>
+                    <Canvas>
+                      <Canvas.RenderTransform><TranslateTransform x:Name='MGT'/></Canvas.RenderTransform>
+                      <Ellipse Canvas.Left='190' Canvas.Top='240' Width='20' Height='20' Fill='#FFF6E0'/>
+                      <Ellipse Canvas.Left='276' Canvas.Top='240' Width='20' Height='20' Fill='#FFF6E0'/>
+                    </Canvas>
+                  </Canvas>
+                  <Canvas x:Name='MEyesSquint' Visibility='Collapsed'>
+                    <Rectangle Canvas.Left='166' Canvas.Top='252' Width='52' Height='26' RadiusX='13' RadiusY='13' Fill='#11111F'/>
+                    <Rectangle Canvas.Left='252' Canvas.Top='252' Width='52' Height='26' RadiusX='13' RadiusY='13' Fill='#11111F'/>
+                    <Ellipse Canvas.Left='195' Canvas.Top='260' Width='10' Height='10' Fill='#FFF6E0'/>
+                    <Ellipse Canvas.Left='281' Canvas.Top='260' Width='10' Height='10' Fill='#FFF6E0'/>
+                  </Canvas>
+                  <Canvas x:Name='MEyesWide' Visibility='Collapsed'>
+                    <Ellipse Canvas.Left='162' Canvas.Top='220' Width='60' Height='84' Fill='#11111F'/>
+                    <Ellipse Canvas.Left='193' Canvas.Top='231' Width='22' Height='22' Fill='#FFF6E0'/>
+                    <Ellipse Canvas.Left='248' Canvas.Top='220' Width='60' Height='84' Fill='#11111F'/>
+                    <Ellipse Canvas.Left='279' Canvas.Top='231' Width='22' Height='22' Fill='#FFF6E0'/>
+                  </Canvas>
+                  <Canvas x:Name='MEyesHappy' Visibility='Collapsed'>
+                    <Path Data='M 168 272 Q 192 238 216 272' Stroke='#11111F' StrokeThickness='14' StrokeStartLineCap='Round' StrokeEndLineCap='Round'/>
+                    <Path Data='M 254 272 Q 278 238 302 272' Stroke='#11111F' StrokeThickness='14' StrokeStartLineCap='Round' StrokeEndLineCap='Round'/>
+                  </Canvas>
+                  <Canvas x:Name='MEyesErr' Visibility='Collapsed'>
+                    <Path Data='M 176 248 L 208 280 M 208 248 L 176 280' Stroke='#11111F' StrokeThickness='14' StrokeStartLineCap='Round' StrokeEndLineCap='Round'/>
+                    <Path Data='M 262 248 L 294 280 M 294 248 L 262 280' Stroke='#11111F' StrokeThickness='14' StrokeStartLineCap='Round' StrokeEndLineCap='Round'/>
+                  </Canvas>
+                </Canvas>
+                <!-- mouths: one shows at a time -->
+                <Path x:Name='MouthIdle' Data='M 218 316 Q 235 330 252 316' Stroke='#11111F' StrokeThickness='11' StrokeStartLineCap='Round' StrokeEndLineCap='Round'/>
+                <Path x:Name='MouthFlat' Visibility='Collapsed' Data='M 217 320 L 253 320' Stroke='#11111F' StrokeThickness='11' StrokeStartLineCap='Round' StrokeEndLineCap='Round'/>
+                <Ellipse x:Name='MouthO' Visibility='Collapsed' Canvas.Left='215.5' Canvas.Top='294.5' Width='39' Height='47' Stroke='#11111F' StrokeThickness='11' RenderTransformOrigin='0.5,0.5'>
+                  <Ellipse.RenderTransform><ScaleTransform x:Name='MOS'/></Ellipse.RenderTransform>
+                </Ellipse>
+                <Path x:Name='MouthSmile' Visibility='Collapsed' Data='M 208 308 Q 235 340 262 308' Stroke='#11111F' StrokeThickness='11' StrokeStartLineCap='Round' StrokeEndLineCap='Round'/>
+                <Path x:Name='MouthWobble' Visibility='Collapsed' Data='M 196 320 Q 209 304 222 320 T 248 320 T 274 320' Stroke='#11111F' StrokeThickness='11' StrokeStartLineCap='Round' StrokeEndLineCap='Round'>
+                  <Path.RenderTransform><TransformGroup><ScaleTransform x:Name='MWS' CenterX='235' CenterY='320'/><TranslateTransform x:Name='MWT'/></TransformGroup></Path.RenderTransform>
+                </Path>
+                <Canvas x:Name='MPins' Width='512' Height='512'>
+                  <Rectangle Canvas.Left='127' Canvas.Top='383' Width='216' Height='70' RadiusX='23' RadiusY='23' Fill='#11111F'/>
+                  <Rectangle x:Name='P1' Canvas.Left='148' Canvas.Top='402' Width='20' Height='36' RadiusX='5' RadiusY='5' Fill='#FFB800'/>
+                  <Rectangle x:Name='P2' Canvas.Left='179' Canvas.Top='402' Width='20' Height='36' RadiusX='5' RadiusY='5' Fill='#FFB800'/>
+                  <Rectangle x:Name='P3' Canvas.Left='210' Canvas.Top='402' Width='20' Height='36' RadiusX='5' RadiusY='5' Fill='#FFB800'/>
+                  <Rectangle x:Name='P4' Canvas.Left='241' Canvas.Top='402' Width='20' Height='36' RadiusX='5' RadiusY='5' Fill='#FFB800'/>
+                  <Rectangle x:Name='P5' Canvas.Left='272' Canvas.Top='402' Width='20' Height='36' RadiusX='5' RadiusY='5' Fill='#FFB800'/>
+                  <Rectangle x:Name='P6' Canvas.Left='303' Canvas.Top='402' Width='20' Height='36' RadiusX='5' RadiusY='5' Fill='#FFB800'/>
+                </Canvas>
+              </Canvas>
+            </Canvas>
+          </Canvas>
+";
+}
+
 // The shareable "storage bill": app names and sizes only, never paths or user names.
 static class Bill
 {
     public const string RepoUrl = "github.com/HydrogenB/who-ate-my-disk";
 
-    public static BitmapImage Mascot()
+    static BitmapImage Png(string name)
     {
         var img = new BitmapImage();
         img.BeginInit();
-        img.StreamSource = Assembly.GetExecutingAssembly().GetManifestResourceStream("mascot.png");
+        img.StreamSource = Assembly.GetExecutingAssembly().GetManifestResourceStream(name);
         img.CacheOption = BitmapCacheOption.OnLoad;
         img.EndInit(); img.Freeze();
         return img;
     }
+    public static BitmapImage Icon() { return Png("mascot.png"); }
 
     public static BitmapSource Render(List<Row> rows)
     {
         var card = (FrameworkElement)XamlReader.Parse(Xaml);
-        ((Image)card.FindName("M")).Source = Mascot();
+        ((Image)card.FindName("Qr")).Source = Png("qr.png");
         ((TextBlock)card.FindName("Big")).Text = Core.Human(rows.Sum(r => r.Size));
         ((TextBlock)card.FindName("Url")).Text = RepoUrl;
-        var lines = (Panel)card.FindName("Lines");
-        foreach (var g in rows.GroupBy(r => r.Target.App).OrderByDescending(x => x.Sum(r => r.Size)))
+        // startled face
+        ((UIElement)card.FindName("MEyesOpen")).Visibility = Visibility.Collapsed; ((UIElement)card.FindName("MEyesWide")).Visibility = Visibility.Visible;
+        ((UIElement)card.FindName("MouthIdle")).Visibility = Visibility.Collapsed; ((UIElement)card.FindName("MouthO")).Visibility = Visibility.Visible;
+        var bar = (Grid)card.FindName("Bar"); var lines = (Panel)card.FindName("Lines");
+        foreach (var g in rows.GroupBy(r => r.Target.App).OrderByDescending(x => x.Sum(r => r.Size)).Take(5))
         {
-            var line = new DockPanel { Margin = new Thickness(0, 3, 0, 3) };
-            var size = new TextBlock { Text = Core.Human(g.Sum(r => r.Size)), FontSize = 24, FontWeight = FontWeights.SemiBold, Foreground = Brushes.White };
-            DockPanel.SetDock(size, Dock.Right);
-            line.Children.Add(size);
-            line.Children.Add(new TextBlock { Text = g.Key, FontSize = 24, Foreground = new SolidColorBrush(Color.FromRgb(0x8B, 0x93, 0xA1)) });
+            long size = g.Sum(r => r.Size); Brush colour = Palette.For(g.Key);
+            bar.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(Math.Max(size, 1), GridUnitType.Star), MinWidth = 14 });
+            var seg = new Border { Background = colour, CornerRadius = new CornerRadius(7), Margin = new Thickness(0, 0, 6, 0) };
+            Grid.SetColumn(seg, bar.ColumnDefinitions.Count - 1); bar.Children.Add(seg);
+            var line = new DockPanel { Margin = new Thickness(0, 4, 0, 4) };
+            var amount = new TextBlock { Text = Core.Human(size), FontSize = 25, FontWeight = FontWeights.SemiBold, Foreground = Brushes.White };
+            DockPanel.SetDock(amount, Dock.Right); line.Children.Add(amount);
+            line.Children.Add(new Border { Width = 14, Height = 14, CornerRadius = new CornerRadius(7), Background = colour, Margin = new Thickness(0, 2, 14, 0), VerticalAlignment = VerticalAlignment.Center });
+            line.Children.Add(new TextBlock { Text = g.Key, FontSize = 25, Foreground = Palette.Hex("#C9CED6") });
             lines.Children.Add(line);
         }
         card.Measure(new Size(1200, 630)); card.Arrange(new Rect(0, 0, 1200, 630)); card.UpdateLayout();
@@ -1576,27 +1592,42 @@ static class Bill
     }
 
     const string Xaml = @"
-<Border xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'
-        Width='1200' Height='630' Background='#0E1014' TextElement.FontFamily='Segoe UI Variable Display, Segoe UI'>
-  <Grid Margin='72,52'>
-    <StackPanel>
-      <TextBlock Text='My AI agents ate' FontSize='40' Foreground='#8B93A1'/>
-      <TextBlock x:Name='Big' FontSize='132' FontWeight='Bold' Foreground='#FF6A1A' Margin='-6,-16,0,-8'/>
-      <TextBlock Text='of my disk.' FontSize='40' Foreground='#E8EAED'/>
-      <StackPanel x:Name='Lines' Width='520' HorizontalAlignment='Left' Margin='0,22,0,0'/>
+<Grid xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'
+      Width='1200' Height='630' TextElement.FontFamily='Segoe UI Variable Display, Segoe UI'>
+  <Grid.Background>
+    <LinearGradientBrush StartPoint='0,0' EndPoint='1,1'><GradientStop Color='#0B0C10' Offset='0'/><GradientStop Color='#1E130B' Offset='1'/></LinearGradientBrush>
+  </Grid.Background>
+  <Ellipse Width='760' Height='760' HorizontalAlignment='Right' VerticalAlignment='Top' Margin='0,-190,-150,0'>
+    <Ellipse.Fill><RadialGradientBrush><GradientStop Color='#66FF6A1A' Offset='0'/><GradientStop Color='#00FF6A1A' Offset='1'/></RadialGradientBrush></Ellipse.Fill>
+  </Ellipse>
+  <Viewbox Width='330' Height='330' HorizontalAlignment='Right' VerticalAlignment='Top' Margin='0,26,70,0'>" + Mascot.Xaml + @"</Viewbox>
+  <StackPanel Margin='70,46,0,0' HorizontalAlignment='Left' Width='530'>
+    <TextBlock Text='My AI tools ate' FontSize='38' Foreground='#A2A9B5'/>
+    <TextBlock x:Name='Big' FontSize='128' FontWeight='Bold' Margin='-6,-16,0,-10'>
+      <TextBlock.Foreground>
+        <LinearGradientBrush StartPoint='0,0' EndPoint='1,0'><GradientStop Color='#FF6A1A' Offset='0'/><GradientStop Color='#FFC233' Offset='1'/></LinearGradientBrush>
+      </TextBlock.Foreground>
+    </TextBlock>
+    <TextBlock Text='of my disk.' FontSize='38' Foreground='#EDEEF0'/>
+    <Grid x:Name='Bar' Height='14' Margin='0,26,0,14'/>
+    <StackPanel x:Name='Lines'/>
+  </StackPanel>
+  <Border HorizontalAlignment='Right' VerticalAlignment='Bottom' Margin='0,0,56,44' Background='#1B1E26' BorderBrush='#2C303B' BorderThickness='1' CornerRadius='24' Padding='22,18'>
+    <StackPanel Orientation='Horizontal'>
+      <StackPanel VerticalAlignment='Center' Margin='0,0,22,0'>
+        <TextBlock Text='How much did yours eat?' FontSize='27' FontWeight='SemiBold' Foreground='#EDEEF0'/>
+        <TextBlock Text='Scan to find out. Free, for Windows.' FontSize='18' Foreground='#FFB58A' Margin='0,4,0,0'/>
+        <TextBlock x:Name='Url' FontSize='16' Foreground='#7C8492' Margin='0,6,0,0'/>
+      </StackPanel>
+      <Border Background='White' CornerRadius='12' Padding='6'><Image x:Name='Qr' Width='112' Height='112' RenderOptions.BitmapScalingMode='NearestNeighbor'/></Border>
     </StackPanel>
-    <Image x:Name='M' Width='256' Height='256' HorizontalAlignment='Right' VerticalAlignment='Top' Margin='0,10,10,0'/>
-    <StackPanel VerticalAlignment='Bottom' HorizontalAlignment='Right'>
-      <TextBlock Text='How much did yours eat?' FontSize='30' FontWeight='SemiBold' Foreground='#E8EAED' HorizontalAlignment='Right'/>
-      <TextBlock x:Name='Url' FontSize='22' Foreground='#8B93A1' Margin='0,4,0,0' HorizontalAlignment='Right'/>
-    </StackPanel>
-  </Grid>
-</Border>";
+  </Border>
+</Grid>";
 }
 
 static class Program
 {
-    public const string Version = "0.1.0";
+    public const string Version = "0.1.1";
     [STAThread]
     static int Main(string[] args)
     {
